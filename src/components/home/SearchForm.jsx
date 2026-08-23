@@ -129,6 +129,13 @@ export default function SearchForm({ onSearch }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listingType, locId, typeId, beds, sizeMin, sizeMax, allListings])
 
+  useEffect(() => {
+    if (fetchError || allListings.length === 0) return
+    if (hasInteracted.current) return
+    hasInteracted.current = true
+    runSearch()
+  }, [allListings, fetchError])
+
   // ── Core filter logic — all client-side (backend has no filter params) ───
   const runSearch = (e) => {
     e?.preventDefault()
@@ -287,7 +294,7 @@ export default function SearchForm({ onSearch }) {
               <select
                 id="search-beds"
                 value={beds}
-                onChange={e => setBeds(e.target.value)}
+                onChange={e => { hasInteracted.current = true; setBeds(e.target.value) }}
                 disabled={loading}
                 className="search-select w-full pl-10 pr-4 py-3.5 bg-ethio-surface border border-ethio-border rounded-xl text-sm font-medium text-ethio-ink focus:outline-none focus:ring-2 focus:ring-ethio-primary/30 focus:border-ethio-primary appearance-none disabled:opacity-60"
               >
@@ -319,14 +326,14 @@ export default function SearchForm({ onSearch }) {
               <div className="relative h-6 flex items-center">
                 <div className="price-track absolute inset-x-0 top-1/2 -translate-y-1/2" style={{ background: trackBg }} />
                 <input type="range" min={sliderMin} max={sliderMax} step="10" value={sizeMin}
-                  onChange={e => setSizeMin(Math.min(parseInt(e.target.value), sizeMax - 10))}
+                  onChange={e => { hasInteracted.current = true; setSizeMin(Math.min(parseInt(e.target.value), sizeMax - 10)) }}
                   className="absolute inset-0 w-full appearance-none bg-transparent pointer-events-none z-10
                     [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none
                     [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full
                     [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:border-[3px] [&::-webkit-slider-thumb]:border-ethio-primary
                     [&::-webkit-slider-thumb]:shadow-lg [&::-webkit-slider-thumb]:cursor-pointer" />
                 <input type="range" min={sliderMin} max={sliderMax} step="10" value={sizeMax}
-                  onChange={e => setSizeMax(Math.max(parseInt(e.target.value), sizeMin + 10))}
+                  onChange={e => { hasInteracted.current = true; setSizeMax(Math.max(parseInt(e.target.value), sizeMin + 10)) }}
                   className="absolute inset-0 w-full appearance-none bg-transparent pointer-events-none z-20
                     [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none
                     [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full
