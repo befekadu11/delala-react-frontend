@@ -111,8 +111,8 @@ export default function Navbar() {
   return (
     <>
       {/* ── Announcement bar ── */}
-      <div style={{ background:'#0D1B2A', borderBottom:'1px solid rgba(255,255,255,0.06)', position:'relative', zIndex:80, overflow:'visible' }}>
-        <div className="max-w-7xl mx-auto flex h-9 items-center justify-between px-4 sm:px-6 lg:px-8" style={{ position:'relative', zIndex:80, overflow:'visible' }}>
+      <div style={{ background:'#0D1B2A', borderBottom:'1px solid rgba(255,255,255,0.06)' }}>
+        <div className="max-w-7xl mx-auto flex h-9 items-center justify-between px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3 sm:gap-5">
             <span className="flex items-center gap-2 rounded-full px-2.5 py-1 text-xs font-medium"
               style={{ background:'rgba(255,255,255,0.06)', color:'rgba(255,255,255,0.75)' }}>
@@ -156,9 +156,9 @@ export default function Navbar() {
                 <span className="font-semibold">{language}</span>
                 <ChevronDown size={11} style={{ transition:'transform 0.2s', transform: langOpen ? 'rotate(180deg)' : 'none' }} />
               </button>
-              <div className={`lang-menu absolute right-0 top-full mt-2 ${langOpen ? 'open' : ''}`}
+              <div className={`lang-menu absolute right-0 top-full mt-2 z-50 ${langOpen ? 'open' : ''}`}
                 style={{ background:'#fff', borderRadius:12, border:'1px solid #D6E8F7',
-                  boxShadow:'0 8px 32px -8px rgba(1,87,155,0.18)', minWidth:160, overflow:'hidden', position:'absolute', zIndex:120 }}>
+                  boxShadow:'0 8px 32px -8px rgba(1,87,155,0.18)', minWidth:160, overflow:'hidden' }}>
                 {[['EN','🇬🇧','English'],['AM','🇪🇹','አማርኛ'],['OR','🇪🇹','Afan Oromo']].map(([code, flag, label]) => (
                   <button key={code}
                     onClick={() => { setLanguage(code); setLangOpen(false) }}
@@ -185,8 +185,6 @@ export default function Navbar() {
           borderBottom: scrolled ? 'none' : '1px solid rgba(214,232,247,0.7)',
           background: scrolled ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.97)',
           backdropFilter: scrolled ? 'blur(20px) saturate(180%)' : 'blur(8px)',
-          position: 'relative',
-          zIndex: 60,
         }}>
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8"
           style={{ height: scrolled ? 56 : 68, transition:'height 0.3s cubic-bezier(0.23,1,0.32,1)' }}>
@@ -330,7 +328,7 @@ export default function Navbar() {
                 {userOpen && (
                   <div style={{
                     position:'absolute', right:0, top:'calc(100% + 8px)',
-                    background:'#fff', borderRadius:16, minWidth:220, zIndex:100,
+                    background:'#fff', borderRadius:16, minWidth:220, zIndex:50,
                     border:'1px solid #D6E8F7',
                     boxShadow:'0 8px 32px -8px rgba(1,87,155,0.2), 0 2px 8px -2px rgba(1,87,155,0.08)',
                     overflow:'hidden',
