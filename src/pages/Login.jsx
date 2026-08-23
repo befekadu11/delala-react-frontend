@@ -135,7 +135,7 @@ export default function Login() {
 
           <div className="relative z-10 space-y-4">
             {[
-              ['Verified listings', 'Browse homes and rentals vetted by trusted agents.'],
+              ['Verified listings', 'Browse homes and rentals vetted by trusted sellers.'],
               ['Secure access', 'Your account and inbox stay protected and private.'],
               ['Fast response', 'Connect with owners and agents in just a few taps.'],
             ].map(([title, text]) => (
