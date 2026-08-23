@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { ShieldCheck, BadgeCheck, Bed, Bath, Star, MapPin, Eye, Images, TrendingUp, MessageCircle, Phone } from 'lucide-react'
+import { useLanguage } from '../../context/LanguageContext.jsx'
 
 export default function HeroSection() {
+  const { messages } = useLanguage()
   const [viewCount, setViewCount] = useState(0)
   const particleDelays = useRef([...Array(5)].map(() => Math.random() * 3))
 
@@ -56,24 +58,24 @@ export default function HeroSection() {
           <div className="lg:col-span-7 text-white reveal">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full glass-dark text-xs font-medium text-white/90 mb-6">
               <span className="w-1.5 h-1.5 rounded-full bg-ethio-accent" />
-              <span>Ethiopia's #1 Verified Real-Estate Marketplace</span>
+              <span>{messages.home.badge}</span>
             </div>
             <h1 className="font-display font-bold text-4xl sm:text-5xl lg:text-6xl xl:text-7xl leading-[1.05] tracking-tight mb-5">
-              Find Your <span className="gradient-text">Perfect</span><br />
-              Property with{' '}
+              {messages.home.headline1} <span className="gradient-text">{messages.home.headline2}</span><br />
+              {messages.home.headline3}{' '}
               <span className="relative inline-block">
-                Trust
+                {messages.home.trust}
                 <svg className="absolute -bottom-2 left-0 w-full" viewBox="0 0 200 8" fill="none">
                   <path d="M2 6C50 2 100 2 198 6" stroke="#29B6F6" strokeWidth="3" strokeLinecap="round" />
                 </svg>
               </span>
             </h1>
             <p className="text-lg lg:text-xl text-white/70 max-w-xl mb-8 leading-relaxed">
-              Find, rent, or buy <span className="text-white font-medium">verified properties</span> — with brokers you can actually trust. ID-checked agents, escrow-ready payments, multilingual support.
+              {messages.home.subtitle}
             </p>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-              <div className="flex items-center gap-2"><ShieldCheck size={16} className="text-ethio-accent" /><span className="text-white/80">100% Verified listings</span></div>
-              <div className="flex items-center gap-2"><BadgeCheck size={16} className="text-ethio-accent" /><span className="text-white/80">ID-checked owners</span></div>
+              <div className="flex items-center gap-2"><ShieldCheck size={16} className="text-ethio-accent" /><span className="text-white/80">{messages.home.verified}</span></div>
+              <div className="flex items-center gap-2"><BadgeCheck size={16} className="text-ethio-accent" /><span className="text-white/80">{messages.home.owners}</span></div>
             </div>
           </div>
 

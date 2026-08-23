@@ -12,9 +12,11 @@ import { parseDRFError } from '../services/api.js'
 import { propertyLabel } from '../utils/propertyLabel.js'
 import { useRefetchOnFocus } from '../hooks/useRefetchOnFocus.js'
 import { useAuth } from '../context/AuthContext.jsx'
+import { useLanguage } from '../context/LanguageContext.jsx'
 
 export default function Properties() {
   const { isAuthenticated } = useAuth()
+  const { messages } = useLanguage()
   const [searchParams] = useSearchParams()
   const [activeTab,  setActiveTab]  = useState('sale')
   const [listings,   setListings]   = useState([])
@@ -103,8 +105,8 @@ export default function Properties() {
   })
 
   const TAB_CONFIG = [
-    { key: 'sale', label: 'For Sale', icon: Building2 },
-    { key: 'rent', label: 'For Rent', icon: House },
+    { key: 'sale', label: messages.search.sale, icon: Building2 },
+    { key: 'rent', label: messages.search.rent, icon: House },
   ]
 
   return (
@@ -120,13 +122,13 @@ export default function Properties() {
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <div className="section-chip mb-3">
-                <Sparkles size={11} /> BROWSE PROPERTIES
+                <Sparkles size={11} /> {messages.search.browse}
               </div>
               <h1 className="text-2xl font-black tracking-tight text-ethio-ink" style={{ letterSpacing:'-0.025em' }}>
-                Verified properties in Ethiopia
+                {messages.search.heading}
               </h1>
               <p className="text-sm text-ethio-muted mt-1">
-                All listings are independently verified before going live.
+                {messages.search.subheading}
               </p>
             </div>
 
@@ -136,7 +138,7 @@ export default function Properties() {
                 style={{ background:'#F0F8FF', borderColor:'#D6E8F7', alignSelf:'flex-start' }}>
                 <SlidersHorizontal size={15} style={{ color:'#01579B' }} />
                 <span className="text-sm font-semibold" style={{ color:'#01579B' }}>
-                  {filtered.length} listing{filtered.length !== 1 ? 's' : ''}
+                  {filtered.length} {filtered.length !== 1 ? messages.search.resultsPlural : messages.search.results}
                 </span>
               </div>
             )}
@@ -176,7 +178,7 @@ export default function Properties() {
                 )}
                 {(typeParam || typeIdParam) && (
                   <span className="badge badge-primary">
-                    Type filter active
+                    {messages.search.typeFilter}
                   </span>
                 )}
                 {locParam && (
@@ -223,10 +225,10 @@ export default function Properties() {
             <div className="flex items-center justify-between gap-3 mb-5">
               <h2 className="text-lg font-bold text-ethio-ink">
                 <span style={{ color:'#01579B' }}>{filtered.length}</span>{' '}
-                {filtered.length === 1 ? 'Property' : 'Properties'} found
+                {messages.properties.propertiesFound}
               </h2>
               <Link to="/" className="inline-flex items-center gap-1.5 text-xs font-semibold text-ethio-muted hover:text-ethio-primary transition-colors">
-                <Home size={13} /> Back to Home
+                <Home size={13} /> {messages.common.backToHome}
               </Link>
             </div>
 
@@ -261,14 +263,14 @@ export default function Properties() {
                   style={{ background:'#E3F2FD' }}>
                   <SearchX size={28} style={{ color:'#01579B' }} />
                 </div>
-                <p className="text-lg font-bold text-ethio-ink mb-1">No properties found</p>
+                <p className="text-lg font-bold text-ethio-ink mb-1">{messages.properties.noResults}</p>
                 <p className="text-sm text-ethio-muted mb-6">
                   {qParam ? `No results for "${qParam}".` : 'Try switching between For Sale and For Rent, or clearing filters.'}
                 </p>
                 <Link to="/properties"
                   className="inline-flex items-center gap-2 text-sm font-semibold text-white rounded-full px-5 py-2.5 transition-all hover:-translate-y-px"
                   style={{ background:'linear-gradient(145deg, #0d6da5, #01579B)', boxShadow:'0 4px 14px -4px rgba(1,87,155,0.4)' }}>
-                  Clear filters
+                  {messages.common.cancel}
                 </Link>
               </div>
             )}
