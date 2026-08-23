@@ -702,7 +702,7 @@ button, input, select, textarea {
 .btn-shine:hover::after { left: 100%; }
 
 /* ═══════════════════════════════════════════════════════════════
-   SCROLL REVEAL
+   SCROLL REVEAL — never apply to footer children
 ═══════════════════════════════════════════════════════════════ */
 .reveal {
   opacity: 0;
@@ -712,6 +712,19 @@ button, input, select, textarea {
 .reveal.in {
   opacity: 1;
   transform: translateY(0);
+}
+
+/* Footer content must always be visible — never hidden by reveal */
+footer .reveal,
+footer .reveal.in {
+  opacity: 1 !important;
+  transform: none !important;
+  transition: none !important;
+}
+
+/* Any .reveal that hasn't been triggered yet should not create blank space */
+.reveal:not(.in) {
+  min-height: 0;
 }
 
 /* Stagger delay helpers */

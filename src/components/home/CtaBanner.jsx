@@ -13,7 +13,7 @@ export default function CtaBanner() {
     <section className="py-16 lg:py-20"
       style={{ background:'linear-gradient(180deg, #EBF5FB 0%, #F0F8FF 100%)' }}>
       <div className="max-w-7xl mx-auto px-4 lg:px-6">
-        <div className="rounded-card-2xl relative overflow-hidden reveal"
+        <div className="rounded-card-2xl relative overflow-hidden"
           style={{
             background:'linear-gradient(135deg, #0a1628 0%, #0D1B2A 55%, #013d6e 100%)',
             padding:'48px 40px 48px 48px',
