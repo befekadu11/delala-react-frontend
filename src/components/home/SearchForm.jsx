@@ -129,13 +129,6 @@ export default function SearchForm({ onSearch }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listingType, locId, typeId, beds, sizeMin, sizeMax, allListings])
 
-  useEffect(() => {
-    if (fetchError || allListings.length === 0) return
-    if (hasInteracted.current) return
-    hasInteracted.current = true
-    runSearch()
-  }, [allListings, fetchError])
-
   // ── Core filter logic — all client-side (backend has no filter params) ───
   const runSearch = (e) => {
     e?.preventDefault()
