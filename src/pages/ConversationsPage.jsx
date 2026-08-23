@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { MessageCircle, ArrowRight, Inbox, MessageSquare } from 'lucide-react'
+import {
+  MessageCircle, ArrowRight, Inbox, MessageSquare,
+  CheckCheck, Building2, RefreshCw,
+} from 'lucide-react'
 import Navbar from '../components/Navbar.jsx'
 import Footer from '../components/Footer.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -9,50 +12,50 @@ import { getListings, getPropertyTypes, getLocations } from '../services/propert
 import { parseDRFError } from '../services/api.js'
 import { propertyLabel } from '../utils/propertyLabel.js'
 
+function fmtTime(iso) {
+  if (!iso) return ''
+  const d = new Date(iso)
+  const now = new Date()
+  const diff = (now - d) / 1000
+  if (diff < 60)    return 'Just now'
+  if (diff < 3600)  return `${Math.floor(diff/60)}m ago`
+  if (diff < 86400) return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`
+  return d.toLocaleDateString('en-ET', { month:'short', day:'numeric' })
+}
+
 export default function ConversationsPage() {
   const { user } = useAuth()
   const [convs,    setConvs]   = useState([])
   const [loading,  setLoading] = useState(true)
   const [error,    setError]   = useState('')
 
-  useEffect(() => {
+  const load = () => {
     if (!user) return
-    let cancelled = false
-    setLoading(true)
-    setError('')
-
-    // Fetch conversations + listings (for thumbnails/titles) + messages (for last message preview)
-    // + property-type/location reference lists (to resolve raw FK IDs — see propertyLabel.js)
+    setLoading(true); setError('')
     Promise.all([getConversations(), getListings(), getMessages(), getPropertyTypes(), getLocations()])
       .then(([convData, listingsData, messagesData, typesData, locsData]) => {
-        if (cancelled) return
-        const listings  = Array.isArray(listingsData)  ? listingsData  : []
-        const messages  = Array.isArray(messagesData)  ? messagesData  : []
-        const convList  = Array.isArray(convData)       ? convData      : []
-        const typeMap   = Object.fromEntries((Array.isArray(typesData) ? typesData : []).map(t => [t.id, t.name]))
-        const locMap    = Object.fromEntries((Array.isArray(locsData)  ? locsData  : []).map(l => [l.id, l.neighborhood || l.sub_city || '']))
+        const listings = Array.isArray(listingsData)  ? listingsData  : []
+        const messages = Array.isArray(messagesData)  ? messagesData  : []
+        const convList = Array.isArray(convData)       ? convData      : []
+        const typeMap  = Object.fromEntries((Array.isArray(typesData)?typesData:[]).map(t=>[t.id,t.name]))
+        const locMap   = Object.fromEntries((Array.isArray(locsData)?locsData:[]).map(l=>[l.id,l.neighborhood||l.sub_city||'']))
 
         const enriched = convList.map(c => {
-          // Resolve the listing this conversation is about
-          const listing = listings.find(
-            l => String(l.id) === String(c.property_listing) ||
-                 String(l.id) === String(c.property_listing?.id)
+          const listing = listings.find(l =>
+            String(l.id)===String(c.property_listing) || String(l.id)===String(c.property_listing?.id)
           )
-          // Find messages for this conversation, pick the latest
           const convMessages = messages
-            .filter(m => String(m.conversation) === String(c.id))
-            .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+            .filter(m=>String(m.conversation)===String(c.id))
+            .sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))
           const lastMsg = convMessages[0]
-          const unread  = convMessages.filter(
-            m => !m.is_read && String(m.sender) !== String(user.id)
-          ).length
+          const unread  = convMessages.filter(m=>!m.is_read && String(m.sender)!==String(user.id)).length
 
-          // Format time
-          const timeStr = lastMsg
-            ? new Date(lastMsg.created_at).toLocaleDateString('en-ET', { month: 'short', day: 'numeric' })
-            : new Date(c.created_at).toLocaleDateString('en-ET', { month: 'short', day: 'numeric' })
-
-          const otherPerson = String(c.customer) === String(user.id) ? c.owner_name : c.customer_name
+          const isCustomer   = String(c.customer)===String(user.id)
+          const otherPerson  = isCustomer ? c.owner_name : c.customer_name
+          const propOwner    = listing?.property?.owner || listing?.owner || {}
+          const otherAvatar  = isCustomer
+            ? (c.owner_avatar || propOwner.avatar_url || propOwner.avatarUrl || listing?.owner_avatar || null)
+            : (c.customer_avatar || c.customer?.avatar_url || null)
 
           return {
             id:          c.id,
@@ -60,82 +63,165 @@ export default function ConversationsPage() {
             title:       listing ? propertyLabel(listing, typeMap, locMap) : 'Property',
             img:         listing?.primary_image?.image_url || '',
             agent:       otherPerson || 'Property owner',
+            otherAvatar,
             lastMessage: lastMsg?.content || 'Start a conversation…',
-            time:        timeStr,
+            lastMsgTime: lastMsg?.created_at || c.created_at,
             unread,
+            isMe:        lastMsg ? String(lastMsg.sender)===String(user.id) : false,
           }
-        })
+        }).sort((a,b)=>new Date(b.lastMsgTime)-new Date(a.lastMsgTime))
+
         setConvs(enriched)
       })
-      .catch(err => { if (!cancelled) setError(parseDRFError(err)) })
-      .finally(()  => { if (!cancelled) setLoading(false) })
-    return () => { cancelled = true }
-  }, [user])
+      .catch(err => setError(parseDRFError(err)))
+      .finally(() => setLoading(false))
+  }
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { load() }, [user])
 
   return (
-    <div className="page-shell min-h-screen bg-[linear-gradient(180deg,#f3faff_0%,#ffffff_220px)]">
+    <div className="min-h-screen" style={{ background:'linear-gradient(180deg, #F0F8FF 0%, #ffffff 240px)' }}>
       <Navbar />
-      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+
+      <main className="mx-auto max-w-2xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+
+        {/* Header */}
         <div className="mb-8">
-          <p className="mb-2 inline-flex items-center gap-2 rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-sky-700">
-            <Inbox size={12} /> Messages
-          </p>
-          <h1 className="text-3xl font-black tracking-tight text-slate-900">Your conversations</h1>
+          <div className="section-chip mb-3">
+            <Inbox size={11} /> MESSAGES
+          </div>
+          <h1 className="text-2xl font-black tracking-tight text-ethio-ink" style={{ letterSpacing:'-0.025em' }}>
+            Your conversations
+          </h1>
+          <p className="text-sm text-ethio-muted mt-1">All your property chats in one place.</p>
         </div>
 
+        {/* Loading */}
         {loading && (
           <div className="flex flex-col items-center justify-center gap-4 py-24">
-            <span className="inline-block h-10 w-10 animate-spin rounded-full border-4 border-[#01579B]/20 border-t-[#01579B]" />
-            <p className="text-sm text-slate-500">Loading conversations…</p>
+            <span className="inline-block w-10 h-10 border-4 border-ethio-primary/15 border-t-ethio-primary rounded-full animate-spin" />
+            <p className="text-sm text-ethio-muted">Loading conversations…</p>
           </div>
         )}
 
+        {/* Error */}
         {!loading && error && (
-          <div className="rounded-[24px] border border-red-100 bg-red-50 px-6 py-16 text-center">
-            <p className="mb-4 text-base font-semibold text-red-600">Could not load conversations</p>
-            <button onClick={() => window.location.reload()}
-              className="rounded-full bg-[#01579B] px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/20 transition hover:bg-[#013d6e]">Try again</button>
+          <div className="rounded-card-2xl border border-red-100 text-center py-16 px-6"
+            style={{ background:'#FEF2F2' }}>
+            <div className="w-14 h-14 mx-auto rounded-2xl flex items-center justify-center mb-4"
+              style={{ background:'#FEE2E2' }}>
+              <MessageCircle size={24} style={{ color:'#DC2626' }} />
+            </div>
+            <p className="text-base font-bold text-red-700 mb-2">Could not load conversations</p>
+            <p className="text-sm text-red-600/80 mb-6">{error}</p>
+            <button onClick={load}
+              className="inline-flex items-center gap-2 rounded-full text-sm font-semibold text-white transition-all hover:-translate-y-px"
+              style={{ padding:'10px 20px', background:'linear-gradient(145deg,#0d6da5,#01579B)', boxShadow:'0 4px 14px -4px rgba(1,87,155,0.45)' }}>
+              <RefreshCw size={14} /> Try again
+            </button>
           </div>
         )}
 
+        {/* Empty */}
         {!loading && !error && convs.length === 0 && (
-          <div className="rounded-[24px] border border-dashed border-slate-200 bg-white py-16 text-center text-slate-500">
-            <MessageSquare size={40} className="mx-auto mb-4 text-slate-300" />
-            <p className="text-lg font-semibold text-slate-700">No conversations yet</p>
-            <p className="mt-1 text-sm">Contact a seller from a listing to start chatting.</p>
+          <div className="rounded-card-2xl border border-dashed text-center py-20"
+            style={{ borderColor:'#D6E8F7', background:'#ffffff' }}>
+            <div className="w-16 h-16 mx-auto rounded-2xl flex items-center justify-center mb-4"
+              style={{ background:'#E3F2FD' }}>
+              <MessageSquare size={28} style={{ color:'#01579B' }} />
+            </div>
+            <p className="text-lg font-bold text-ethio-ink mb-1">No conversations yet</p>
+            <p className="text-sm text-ethio-muted mb-6">Contact a seller from a listing to start chatting.</p>
+            <Link to="/properties"
+              className="inline-flex items-center gap-2 rounded-full text-sm font-semibold text-white transition-all hover:-translate-y-px"
+              style={{ padding:'10px 20px', background:'linear-gradient(145deg,#0d6da5,#01579B)', boxShadow:'0 4px 14px -4px rgba(1,87,155,0.45)' }}>
+              Browse properties <ArrowRight size={14} />
+            </Link>
           </div>
         )}
 
+        {/* Conversation list */}
         {!loading && !error && convs.length > 0 && (
-          <div className="space-y-3">
+          <div className="space-y-2">
             {convs.map(c => (
-              <Link
-                key={c.id}
-                to={`/chat/${c.listingId}`}
-                className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-sky-200 hover:shadow-md"
-              >
-                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-sky-100 ring-1 ring-sky-200">
-                  {c.img ? <img src={c.img} alt="" className="h-full w-full object-cover" /> : <div className="h-full w-full bg-gradient-to-br from-sky-100 to-sky-200" />}
+              <Link key={c.id} to={`/chat/${c.listingId}`}
+                className="flex items-center gap-4 rounded-card-xl border overflow-hidden transition-all duration-200 group"
+                style={{
+                  background:'#ffffff',
+                  borderColor:'#D6E8F7',
+                  padding:'14px 16px',
+                  textDecoration:'none',
+                  boxShadow:'0 1px 4px rgba(1,87,155,0.05)',
+                }}
+                onMouseEnter={e => {
+                  e.currentTarget.style.borderColor='rgba(1,87,155,0.25)'
+                  e.currentTarget.style.boxShadow='0 4px 16px rgba(1,87,155,0.1)'
+                  e.currentTarget.style.transform='translateY(-1px)'
+                }}
+                onMouseLeave={e => {
+                  e.currentTarget.style.borderColor='#D6E8F7'
+                  e.currentTarget.style.boxShadow='0 1px 4px rgba(1,87,155,0.05)'
+                  e.currentTarget.style.transform='translateY(0)'
+                }}>
+
+                {/* Property thumbnail */}
+                <div className="rounded-card overflow-hidden shrink-0"
+                  style={{ width:60, height:54, background:'#E3F2FD' }}>
+                  {c.img
+                    ? <img src={c.img} alt="" className="w-full h-full object-cover" />
+                    : <div className="w-full h-full flex items-center justify-center">
+                        <Building2 size={18} style={{ color:'#B3D9F5' }} />
+                      </div>}
                 </div>
+
+                {/* Content */}
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-sm font-bold text-slate-900 truncate">{c.title}</p>
-                    <span className="shrink-0 text-xs text-slate-500">{c.time}</span>
+                  <div className="flex items-start justify-between gap-2 mb-1">
+                    <p className="text-sm font-bold text-ethio-ink truncate leading-tight">{c.title}</p>
+                    <span className="text-[10px] text-ethio-muted shrink-0 mt-0.5 font-medium">{fmtTime(c.lastMsgTime)}</span>
                   </div>
-                  <p className="mt-1 text-xs text-slate-600">
-                    with <span className="font-semibold text-slate-700">{c.agent}</span>
-                  </p>
-                  <p className="mt-0.5 truncate text-xs text-slate-500">{c.lastMessage}</p>
+
+                  {/* Sender info */}
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <div className="w-4 h-4 rounded-full overflow-hidden shrink-0 flex items-center justify-center text-[8px] font-bold text-white"
+                      style={{ background:'linear-gradient(135deg,#01579B,#29B6F6)' }}>
+                      {c.otherAvatar
+                        ? <img src={c.otherAvatar} alt="" className="w-full h-full object-cover" />
+                        : c.agent?.[0]?.toUpperCase() ?? 'U'}
+                    </div>
+                    <p className="text-xs text-ethio-muted">
+                      <span className="font-semibold text-ethio-ink">{c.agent}</span>
+                    </p>
+                  </div>
+
+                  {/* Last message */}
+                  <div className="flex items-center gap-1.5">
+                    {c.isMe && <CheckCheck size={11} style={{ color:'#78909C', flexShrink:0 }} />}
+                    <p className="text-xs text-ethio-muted truncate"
+                      style={{ fontWeight: c.unread > 0 ? 600 : 400, color: c.unread > 0 ? '#0D1B2A' : '#78909C' }}>
+                      {c.lastMessage}
+                    </p>
+                  </div>
                 </div>
-                {c.unread > 0 && (
-                  <div className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#01579B] text-xs font-bold text-white">
-                    {c.unread > 9 ? '9+' : c.unread}
-                  </div>
-                )}
+
+                {/* Unread badge / arrow */}
+                <div className="shrink-0 flex flex-col items-center gap-2">
+                  {c.unread > 0 ? (
+                    <span className="inline-flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-black text-white"
+                      style={{ background:'linear-gradient(145deg,#0d6da5,#01579B)', boxShadow:'0 2px 8px -2px rgba(1,87,155,0.5)' }}>
+                      {c.unread > 9 ? '9+' : c.unread}
+                    </span>
+                  ) : (
+                    <ArrowRight size={15} style={{ color:'#B3D9F5', transition:'transform 0.2s' }}
+                      className="group-hover:translate-x-0.5" />
+                  )}
+                </div>
               </Link>
             ))}
           </div>
         )}
+
       </main>
       <Footer />
     </div>

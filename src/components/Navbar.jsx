@@ -1,10 +1,11 @@
 import { useState, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import {
   Search, Plus, ArrowRight, Menu, Globe,
   ChevronDown, X, LogOut, User, MessageCircle,
   Home, Building2, Sparkles, Info, Mail, BriefcaseBusiness,
-  LifeBuoy, PhoneCall
+  LifeBuoy, PhoneCall, Heart, Settings, Bell
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
 import Logo from './Logo.jsx'
@@ -31,14 +32,12 @@ export default function Navbar() {
   const navigate = useNavigate()
   const { isAuthenticated, user, logout } = useAuth()
 
-  // Shrink on scroll
   useEffect(() => {
     const fn = () => setScrolled(window.scrollY > 30)
     window.addEventListener('scroll', fn, { passive: true })
     return () => window.removeEventListener('scroll', fn)
   }, [])
 
-  // Close dropdowns on outside click
   useEffect(() => {
     const fn = (e) => {
       if (langRef.current && !langRef.current.contains(e.target)) setLangOpen(false)
@@ -48,77 +47,128 @@ export default function Navbar() {
     return () => document.removeEventListener('mousedown', fn)
   }, [])
 
-  // Focus input when search opens
   useEffect(() => {
     if (searchOpen) setTimeout(() => searchInputRef.current?.focus(), 50)
   }, [searchOpen])
 
+  useEffect(() => {
+    if (!mobileOpen) { document.body.style.overflow = ''; return }
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (e) => { if (e.key === 'Escape') setMobileOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', onKey) }
+  }, [mobileOpen])
+
+  const closeAllMenus = () => {
+    setMobileOpen(false); setLangOpen(false)
+    setUserOpen(false); setSearchOpen(false)
+  }
+
   const handleAnchorNav = (href) => {
-    // If already on home page, just scroll
+    const target = href.startsWith('#') ? href : `#${href.replace(/^#/, '')}`
     if (window.location.pathname === '/') {
-      const el = document.querySelector(href)
+      const el = document.querySelector(target)
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
     } else {
-      // Navigate home then scroll after arrival
-      navigate('/', { state: { scrollTo: href } })
+      navigate('/', { state: { scrollTo: target } })
     }
   }
+
   const closeSearch = () => { setSearchOpen(false); setSearchQ('') }
 
   const handleSearchSubmit = (e) => {
     e.preventDefault()
     if (!searchQ.trim()) return
     closeSearch()
-    // If signed in, search can also match user names; otherwise properties only
     navigate(`/properties?q=${encodeURIComponent(searchQ.trim())}`)
   }
 
-  const handleLogout = () => {
-    logout()
-    setUserOpen(false)
-    navigate('/')
+  const handleLogout = () => { logout(); setUserOpen(false); navigate('/') }
+
+  const avatarSrc = user?.avatarUrl || user?.avatar_url || localStorage.getItem('ethiodelala_avatar')
+
+  /* ── Mobile drawer inline style constants ── */
+  const DRAWER_BG = '#ffffff'
+  const TINT      = '#E3F2FD'
+  const PRIMARY   = '#01579B'
+  const INK       = '#0D1B2A'
+  const MUTED     = '#546E7A'
+  const BORDER    = '#e5e7eb'
+  const navItemBase = {
+    display:'flex', alignItems:'center', gap:14,
+    padding:'12px 14px', borderRadius:12,
+    fontSize:15, fontWeight:500, color:INK,
+    backgroundColor:'transparent', textDecoration:'none',
+    border:'none', cursor:'pointer', width:'100%', textAlign:'left',
+    transition:'background-color 0.15s',
+  }
+  const iconBox = {
+    width:34, height:34, borderRadius:8, backgroundColor:TINT,
+    display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0,
   }
 
   return (
     <>
-      <div className="bg-ethio-ink text-white/80 text-xs border-b border-white/5">
+      {/* ── Announcement bar ── */}
+      <div style={{ background:'#0D1B2A', borderBottom:'1px solid rgba(255,255,255,0.06)' }}>
         <div className="max-w-7xl mx-auto flex h-9 items-center justify-between px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3 sm:gap-5">
-            <span className="flex items-center gap-2 rounded-full bg-white/5 px-2 py-1">
-              <span className="pulse-dot" />
-              <span className="font-medium text-white/80">All systems operational</span>
+            <span className="flex items-center gap-2 rounded-full px-2.5 py-1 text-xs font-medium"
+              style={{ background:'rgba(255,255,255,0.06)', color:'rgba(255,255,255,0.75)' }}>
+              <span className="pulse-dot" style={{ width:6, height:6 }} />
+              <span>All systems operational</span>
             </span>
-            <span className="hidden text-white/35 md:inline">·</span>
-            <span className="hidden items-center gap-1.5 md:inline-flex">
-              <PhoneCall size={13} className="text-ethio-accent" />
+            <span className="hidden text-white/30 md:inline">·</span>
+            <span className="hidden items-center gap-1.5 md:inline-flex text-xs"
+              style={{ color:'rgba(255,255,255,0.65)' }}>
+              <PhoneCall size={12} style={{ color:'#29B6F6' }} />
               +251 11 123 4567
             </span>
           </div>
           <div className="flex items-center gap-3 sm:gap-5">
-            <a href="#help" className="hidden items-center gap-1.5 sm:inline-flex text-white/70 hover:text-white">
-              <LifeBuoy size={13} /> Help Center
+            <a href="#help"
+              className="hidden items-center gap-1.5 sm:inline-flex text-xs transition-colors"
+              style={{ color:'rgba(255,255,255,0.6)' }}
+              onMouseEnter={e => e.currentTarget.style.color='#fff'}
+              onMouseLeave={e => e.currentTarget.style.color='rgba(255,255,255,0.6)'}>
+              <LifeBuoy size={12} /> Help Center
             </a>
-            <a href="#agents" className="hidden items-center gap-1.5 sm:inline-flex text-white/70 hover:text-white">
-              <BriefcaseBusiness size={13} /> For Agents
+            <a href="#agents"
+              className="hidden items-center gap-1.5 sm:inline-flex text-xs transition-colors"
+              style={{ color:'rgba(255,255,255,0.6)' }}
+              onMouseEnter={e => e.currentTarget.style.color='#fff'}
+              onMouseLeave={e => e.currentTarget.style.color='rgba(255,255,255,0.6)'}>
+              <BriefcaseBusiness size={12} /> For Agents
             </a>
 
+            {/* Language picker */}
             <div className="relative" ref={langRef}>
               <button
                 onClick={() => setLangOpen(o => !o)}
-                className="flex items-center gap-1.5 rounded-full px-2 py-1 text-white/80 hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
-                aria-label="Select language"
-              >
-                <Globe size={14} />
-                <span className="font-medium">{lang}</span>
-                <ChevronDown size={12} />
+                className="flex items-center gap-1.5 rounded-full px-2 py-1 text-xs transition-all"
+                style={{ color:'rgba(255,255,255,0.75)',
+                  background: langOpen ? 'rgba(255,255,255,0.08)' : 'transparent' }}
+                onMouseEnter={e => e.currentTarget.style.background='rgba(255,255,255,0.08)'}
+                onMouseLeave={e => { if (!langOpen) e.currentTarget.style.background='transparent' }}
+                aria-label="Select language" aria-expanded={langOpen}>
+                <Globe size={13} />
+                <span className="font-semibold">{lang}</span>
+                <ChevronDown size={11} style={{ transition:'transform 0.2s', transform: langOpen ? 'rotate(180deg)' : 'none' }} />
               </button>
-              <div className={`lang-menu absolute right-0 top-full mt-2 bg-white text-ethio-ink rounded-xl shadow-soft-lg border border-ethio-border overflow-hidden min-w-[160px] z-50 ${langOpen ? 'open' : ''}`}>
+              <div className={`lang-menu absolute right-0 top-full mt-2 z-50 ${langOpen ? 'open' : ''}`}
+                style={{ background:'#fff', borderRadius:12, border:'1px solid #D6E8F7',
+                  boxShadow:'0 8px 32px -8px rgba(1,87,155,0.18)', minWidth:160, overflow:'hidden' }}>
                 {[['EN','🇬🇧','English'],['AM','🇪🇹','አማርኛ'],['OR','🇪🇹','Afan Oromo']].map(([code, flag, label]) => (
                   <button key={code}
                     onClick={() => { setLang(code); setLangOpen(false) }}
-                    className="w-full text-left px-4 py-2.5 hover:bg-ethio-tint flex items-center gap-2 text-sm"
-                  >
-                    <span className="text-base">{flag}</span> {label}
+                    className="w-full text-left px-4 py-2.5 flex items-center gap-2 text-sm transition-colors"
+                    style={{ color:'#0D1B2A' }}
+                    onMouseEnter={e => e.currentTarget.style.background='#E3F2FD'}
+                    onMouseLeave={e => e.currentTarget.style.background='transparent'}>
+                    <span className="text-base">{flag}</span>
+                    <span className="font-medium">{label}</span>
+                    {lang === code && <span style={{ marginLeft:'auto', color:'#01579B', fontSize:10, fontWeight:700 }}>✓</span>}
                   </button>
                 ))}
               </div>
@@ -127,324 +177,355 @@ export default function Navbar() {
         </div>
       </div>
 
+      {/* ── Sticky header ── */}
       <header
         id="site-header"
-        className={`sticky top-0 z-40 border-b border-ethio-border bg-white/95 backdrop-blur-md transition-all duration-300 ${scrolled ? 'header-shrunk' : ''}`}
-      >
-        <div
-          id="header-inner"
-          className={`mx-auto flex max-w-7xl items-center justify-between px-4 transition-all duration-300 sm:px-6 lg:px-8 ${scrolled ? 'h-14 lg:h-16' : 'h-16 lg:h-20'}`}
-        >
+        className={`sticky top-0 z-40 transition-all duration-300 ${scrolled ? 'header-shrunk' : ''}`}
+        style={{
+          borderBottom: scrolled ? 'none' : '1px solid rgba(214,232,247,0.7)',
+          background: scrolled ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.97)',
+          backdropFilter: scrolled ? 'blur(20px) saturate(180%)' : 'blur(8px)',
+        }}>
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8"
+          style={{ height: scrolled ? 56 : 68, transition:'height 0.3s cubic-bezier(0.23,1,0.32,1)' }}>
+
+          {/* Brand */}
           <Link to="/" className="flex shrink-0 items-center gap-2.5 group" aria-label="EthioDelala home">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-ethio-tint p-1.5 shadow-soft transition-transform group-hover:scale-105">
-              <Logo size={40} />
+            <div className="flex items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105"
+              style={{ width:38, height:38, background:'#E3F2FD', padding:6,
+                boxShadow:'0 2px 8px -2px rgba(1,87,155,0.2)' }}>
+              <Logo size={36} />
             </div>
             <div className="leading-tight">
-              <div className="font-display text-lg font-bold tracking-tight text-ethio-ink">
-                Ethio<span className="text-ethio-primary">Delala</span>
+              <div className="font-display text-base font-bold tracking-tight" style={{ color:'#0D1B2A', letterSpacing:'-0.02em' }}>
+                Ethio<span style={{ color:'#01579B' }}>Delala</span>
               </div>
-              <div className="hidden text-[10px] text-ethio-muted -mt-0.5 sm:block">
+              <div className="hidden text-[9px] font-medium sm:block" style={{ color:'#78909C', marginTop:-1 }}>
                 Powered by Ethio Telecom
               </div>
             </div>
           </Link>
 
-          <nav className="hidden items-center gap-1 lg:flex">
+          {/* Desktop nav */}
+          <nav className="hidden items-center gap-0.5 lg:flex">
             {NAV_LINKS.map(({ label, href, isRoute, icon: Icon }) =>
               isRoute ? (
-                <NavLink
-                  key={label}
-                  to={href}
-                  end={href === '/'}
+                <NavLink key={label} to={href} end={href === '/'}
                   className={({ isActive }) =>
-                    `inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 ${
+                    `inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition-all duration-150 ${
                       isActive
-                        ? 'bg-ethio-tint text-ethio-primary font-semibold shadow-soft'
-                        : 'text-ethio-muted hover:bg-ethio-tint hover:text-ethio-primary'
-                    }`
-                  }
-                >
-                  <Icon size={15} />
+                        ? 'font-semibold'
+                        : 'hover:bg-ethio-tint hover:text-ethio-primary'
+                    }`}
+                  style={({ isActive }) => isActive ? {
+                    color:'#01579B', background:'#E3F2FD',
+                    boxShadow:'0 2px 8px -4px rgba(1,87,155,0.25)',
+                    fontWeight:600,
+                  } : { color:'#546E7A' }}>
+                  <Icon size={14} strokeWidth={2} />
                   {label}
                 </NavLink>
               ) : (
-                <button
-                  key={label}
-                  onClick={() => handleAnchorNav(href)}
-                  className="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-ethio-muted transition hover:bg-ethio-tint hover:text-ethio-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
-                >
-                  <Icon size={15} />
+                <button key={label} onClick={() => handleAnchorNav(href)}
+                  className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition-all duration-150 hover:bg-ethio-tint hover:text-ethio-primary"
+                  style={{ color:'#546E7A' }}>
+                  <Icon size={14} strokeWidth={2} />
                   {label}
                 </button>
               )
             )}
           </nav>
 
-          {/* ── Right CTAs ── */}
-          <div className="flex items-center gap-2">
-
+          {/* Right CTAs */}
+          <div className="flex items-center gap-1.5">
+            {/* Search */}
             {searchOpen ? (
               <form onSubmit={handleSearchSubmit} className="hidden items-center gap-2 md:flex">
-                <input
-                  ref={searchInputRef}
-                  value={searchQ}
-                  onChange={e => setSearchQ(e.target.value)}
-                  placeholder={isAuthenticated ? 'Search properties or people…' : 'Search properties…'}
-                  className="w-56 rounded-xl border border-ethio-border bg-white px-3 py-2 text-sm text-ethio-ink outline-none transition focus:border-ethio-primary focus:ring-2 focus:ring-ethio-primary/20"
-                  aria-label="Search"
-                />
-                <button type="submit" className="flex h-10 w-10 items-center justify-center rounded-xl bg-ethio-primary text-white hover:bg-ethio-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60" aria-label="Search">
-                  <Search size={15} />
-                </button>
-                <button type="button" onClick={closeSearch} className="flex h-10 w-10 items-center justify-center rounded-xl text-ethio-muted hover:bg-ethio-tint hover:text-ethio-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60" aria-label="Close search">
-                  <X size={15} />
-                </button>
+                <div style={{ position:'relative' }}>
+                  <Search size={14} style={{ position:'absolute', left:12, top:'50%', transform:'translateY(-50%)', color:'#78909C', pointerEvents:'none' }} />
+                  <input ref={searchInputRef} value={searchQ} onChange={e => setSearchQ(e.target.value)}
+                    placeholder={isAuthenticated ? 'Search properties or people…' : 'Search properties…'}
+                    style={{
+                      width:220, paddingLeft:36, paddingRight:14, paddingTop:9, paddingBottom:9,
+                      border:'1.5px solid #B3D9F5', borderRadius:24, fontSize:13,
+                      color:'#0D1B2A', outline:'none', background:'#fff',
+                      boxShadow:'0 0 0 3px rgba(41,182,246,0.1)',
+                      transition:'box-shadow 0.2s',
+                    }}
+                    aria-label="Search" />
+                </div>
+                <button type="submit"
+                  style={{ width:36, height:36, borderRadius:12, border:'none', background:'#01579B', color:'#fff', display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer', flexShrink:0 }}
+                  aria-label="Submit search"><Search size={14} /></button>
+                <button type="button" onClick={closeSearch}
+                  style={{ width:36, height:36, borderRadius:12, border:'1px solid #D6E8F7', background:'#fff', display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer', flexShrink:0, color:'#546E7A' }}
+                  aria-label="Close search"><X size={14} /></button>
               </form>
             ) : (
-              <button
-                onClick={() => {
-                  if (!isAuthenticated && false) { navigate('/login'); return }
-                  setSearchOpen(true)
-                }}
-                className="hidden h-10 w-10 items-center justify-center rounded-xl text-ethio-muted hover:bg-ethio-tint hover:text-ethio-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 md:flex"
-                aria-label="Search"
-              >
-                <Search size={16} />
-              </button>
+              <button onClick={() => setSearchOpen(true)}
+                className="hidden md:flex items-center justify-center rounded-xl transition-all duration-150 hover:bg-ethio-tint hover:text-ethio-primary"
+                style={{ width:36, height:36, color:'#546E7A' }}
+                aria-label="Search"><Search size={16} /></button>
             )}
 
+            {/* Notifications (authenticated) */}
             {isAuthenticated && (
-              <Link
-                to="/conversations"
-                className="relative hidden h-10 w-10 items-center justify-center rounded-xl text-ethio-muted hover:bg-ethio-tint hover:text-ethio-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 md:flex"
-                aria-label="My chats"
-              >
+              <Link to="/conversations"
+                className="relative hidden md:flex items-center justify-center rounded-xl transition-all duration-150 hover:bg-ethio-tint hover:text-ethio-primary"
+                style={{ width:36, height:36, color:'#546E7A' }}
+                aria-label="My chats">
                 <MessageCircle size={16} />
               </Link>
             )}
 
+            {/* List property CTA */}
             {isAuthenticated ? (
-              <Link
-                to="/list-property"
-                className="hidden items-center gap-2 rounded-xl bg-ethio-accent px-4 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:translate-y-[-1px] hover:bg-ethio-primary-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 md:inline-flex"
-              >
-                <Plus size={16} /> List Properties
+              <Link to="/list-property"
+                className="hidden md:inline-flex items-center gap-1.5 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-px btn-shine"
+                style={{
+                  padding:'8px 16px', borderRadius:24,
+                  background:'linear-gradient(145deg, #0d6da5 0%, #01579B 100%)',
+                  boxShadow:'0 2px 8px -2px rgba(1,87,155,0.35), inset 0 1px 0 rgba(255,255,255,0.15)',
+                }}>
+                <Plus size={15} strokeWidth={2.5} /> List Property
               </Link>
             ) : (
-              <Link
-                to="/login"
-                state={{ intent: 'add-property' }}
-                className="hidden items-center gap-2 rounded-xl border border-ethio-primary/20 bg-white px-4 py-2.5 text-sm font-semibold text-ethio-primary transition hover:bg-ethio-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 md:inline-flex"
-              >
-                <Plus size={16} /> List Properties
+              <Link to="/login" state={{ intent:'add-property' }}
+                className="hidden md:inline-flex items-center gap-1.5 text-sm font-semibold transition-all duration-200 hover:bg-ethio-tint hover:-translate-y-px"
+                style={{
+                  padding:'8px 16px', borderRadius:24,
+                  border:'1.5px solid rgba(1,87,155,0.2)',
+                  color:'#01579B', background:'#ffffff',
+                  boxShadow:'0 1px 4px rgba(1,87,155,0.08)',
+                }}>
+                <Plus size={15} strokeWidth={2.5} /> List Property
               </Link>
             )}
 
-            {/* Authenticated: user dropdown */}
+            {/* User menu or Sign In */}
             {isAuthenticated ? (
               <div className="relative" ref={userRef}>
-                <button
-                  onClick={() => setUserOpen(o => !o)}
-                  className="flex items-center gap-2 rounded-xl px-3 py-2 transition hover:bg-ethio-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
-                  aria-label="User menu"
-                  aria-expanded={userOpen}
-                >
-                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-ethio-primary text-xs font-bold text-white select-none shadow-soft">
-                    {user?.name?.[0]?.toUpperCase() ?? 'U'}
+                <button onClick={() => setUserOpen(o => !o)}
+                  className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 transition-all duration-150 hover:bg-ethio-tint"
+                  aria-label="User menu" aria-expanded={userOpen}>
+                  {/* Avatar */}
+                  <div style={{
+                    width:30, height:30, borderRadius:'50%', overflow:'hidden',
+                    background:'linear-gradient(135deg, #01579B 0%, #29B6F6 100%)',
+                    display:'flex', alignItems:'center', justifyContent:'center',
+                    color:'#fff', fontSize:12, fontWeight:700, flexShrink:0,
+                    boxShadow:'0 2px 6px -1px rgba(1,87,155,0.3)',
+                  }}>
+                    {avatarSrc
+                      ? <img src={avatarSrc} alt="avatar" style={{ width:'100%', height:'100%', objectFit:'cover' }} />
+                      : (user?.name?.[0]?.toUpperCase() ?? 'U')}
                   </div>
-                  <span className="hidden max-w-[100px] truncate text-sm font-semibold text-ethio-ink sm:inline">
-                    {user?.name}
-                  </span>
-                  <ChevronDown size={14} className="text-ethio-muted" />
+                  <span className="hidden max-w-[96px] truncate text-sm font-semibold sm:inline" style={{ color:'#0D1B2A' }}>{user?.name}</span>
+                  <ChevronDown size={13} style={{ color:'#78909C', transition:'transform 0.2s', transform: userOpen ? 'rotate(180deg)' : 'none' }} />
                 </button>
 
+                {/* Dropdown */}
                 {userOpen && (
-                  <div className="absolute right-0 top-full mt-2 bg-white rounded-xl shadow-soft-lg border border-ethio-border overflow-hidden min-w-[200px] z-50">
-                    <div className="px-4 py-3 border-b border-ethio-border">
-                      <div className="text-sm font-semibold text-ethio-ink truncate">{user?.name}</div>
-                      <div className="text-xs text-ethio-muted mt-0.5">{user?.phone || user?.phone_number}</div>
+                  <div style={{
+                    position:'absolute', right:0, top:'calc(100% + 8px)',
+                    background:'#fff', borderRadius:16, minWidth:220, zIndex:50,
+                    border:'1px solid #D6E8F7',
+                    boxShadow:'0 8px 32px -8px rgba(1,87,155,0.2), 0 2px 8px -2px rgba(1,87,155,0.08)',
+                    overflow:'hidden',
+                    animation:'scaleIn 0.18s cubic-bezier(0.34,1.56,0.64,1) both',
+                    transformOrigin:'top right',
+                  }}>
+                    {/* User header */}
+                    <div style={{ padding:'14px 16px', borderBottom:'1px solid #E3F2FD', background:'linear-gradient(135deg, #F0F8FF 0%, #fff 100%)' }}>
+                      <div className="flex items-center gap-3">
+                        <div style={{ width:38, height:38, borderRadius:'50%', overflow:'hidden', background:'linear-gradient(135deg, #01579B 0%, #29B6F6 100%)', display:'flex', alignItems:'center', justifyContent:'center', color:'#fff', fontSize:14, fontWeight:700, flexShrink:0 }}>
+                          {avatarSrc
+                            ? <img src={avatarSrc} alt="" style={{ width:'100%', height:'100%', objectFit:'cover' }} />
+                            : (user?.name?.[0]?.toUpperCase() ?? 'U')}
+                        </div>
+                        <div style={{ minWidth:0 }}>
+                          <div style={{ fontSize:14, fontWeight:700, color:'#0D1B2A', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{user?.name}</div>
+                          <div style={{ fontSize:11, color:'#78909C', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{user?.phone || user?.phone_number}</div>
+                        </div>
+                      </div>
                     </div>
 
-                    <Link
-                      to="/profile"
-                      onClick={() => setUserOpen(false)}
-                      className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-ethio-ink hover:bg-ethio-tint transition"
-                    >
-                      <User size={15} className="text-ethio-primary" /> My Profile
-                    </Link>
+                    {/* Menu items */}
+                    {[
+                      { to:'/profile',       Icon:User,          label:'My Profile' },
+                      { to:'/conversations', Icon:MessageCircle, label:'My Chats'   },
+                      { to:'/add-property',  Icon:Plus,          label:'Add Property'},
+                    ].map(({ to, Icon, label }) => (
+                      <Link key={to} to={to} onClick={() => setUserOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2.5 text-sm transition-colors"
+                        style={{ color:'#0D1B2A', textDecoration:'none' }}
+                        onMouseEnter={e => e.currentTarget.style.background='#E3F2FD'}
+                        onMouseLeave={e => e.currentTarget.style.background='transparent'}>
+                        <Icon size={14} style={{ color:'#01579B', flexShrink:0 }} />
+                        <span className="font-medium">{label}</span>
+                      </Link>
+                    ))}
 
-                    <Link
-                      to="/conversations"
-                      onClick={() => setUserOpen(false)}
-                      className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-ethio-ink hover:bg-ethio-tint transition"
-                    >
-                      <MessageCircle size={15} className="text-ethio-primary" /> My Chats
-                    </Link>
-
-                    <Link
-                      to="/add-property"
-                      onClick={() => setUserOpen(false)}
-                      className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-ethio-ink hover:bg-ethio-tint transition"
-                    >
-                      <Plus size={15} className="text-ethio-primary" /> Add Property
-                    </Link>
-
-                    <div className="border-t border-ethio-border">
-                      <button
-                        onClick={handleLogout}
-                        className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-red-500 hover:bg-red-50 transition"
-                      >
-                        <LogOut size={15} /> Log out
+                    <div style={{ borderTop:'1px solid #E3F2FD' }}>
+                      <button onClick={handleLogout}
+                        className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm transition-colors"
+                        style={{ color:'#DC2626', background:'none', border:'none', cursor:'pointer' }}
+                        onMouseEnter={e => e.currentTarget.style.background='#FEF2F2'}
+                        onMouseLeave={e => e.currentTarget.style.background='transparent'}>
+                        <LogOut size={14} style={{ flexShrink:0 }} />
+                        <span className="font-medium">Log out</span>
                       </button>
                     </div>
                   </div>
                 )}
               </div>
             ) : (
-              /* Sign In button */
-              <Link
-                to="/login"
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold text-white bg-ethio-primary rounded-xl hover:bg-ethio-primary-dark transition btn-shine shadow-soft"
-              >
-                Sign In <ArrowRight size={16} />
+              <Link to="/login"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-px btn-shine"
+                style={{
+                  padding:'8px 18px', borderRadius:24,
+                  background:'linear-gradient(145deg, #0d6da5 0%, #013d6e 100%)',
+                  boxShadow:'0 2px 8px -2px rgba(1,87,155,0.35), inset 0 1px 0 rgba(255,255,255,0.15)',
+                }}>
+                Sign In <ArrowRight size={14} />
               </Link>
             )}
 
-            {/* Mobile hamburger */}
+            {/* Hamburger */}
             <button
-              id="mobile-toggle"
               onClick={() => setMobileOpen(true)}
-              className="lg:hidden w-10 h-10 flex items-center justify-center rounded-xl text-ethio-ink hover:bg-ethio-tint"
-              aria-label="Open menu"
-            >
+              className="lg:hidden flex items-center justify-center rounded-xl transition-all hover:bg-ethio-tint"
+              style={{ width:38, height:38, color:'#0D1B2A', border:'none', background:'transparent', cursor:'pointer' }}
+              aria-label="Open menu">
               <Menu size={20} />
             </button>
           </div>
         </div>
       </header>
 
-      {/* ── Mobile drawer ── */}
-      {mobileOpen && (
-        <div id="mobile-menu" className="fixed inset-0 z-50">
-          <div
-            className="absolute inset-0 bg-ethio-ink/60 backdrop-blur-sm"
-            onClick={() => setMobileOpen(false)}
-          />
-          <div className="mobile-menu open absolute right-0 top-0 bottom-0 w-80 bg-white shadow-soft-lg p-6 overflow-y-auto">
-            {/* Drawer header */}
-            <div className="flex items-center justify-between mb-6">
-              <Link
-                to="/"
-                onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-2"
-              >
-                <Logo size={32} />
-                <span className="font-display font-bold">
-                  Ethio<span className="text-ethio-primary">Delala</span>
+      {/* ── Mobile drawer (portal) ── */}
+      {mobileOpen && createPortal(
+        <div style={{ position:'fixed', inset:0, zIndex:9999, display:'flex', justifyContent:'flex-end' }}>
+          {/* Backdrop */}
+          <div onClick={() => setMobileOpen(false)}
+            style={{ position:'absolute', inset:0, backgroundColor:'rgba(13,27,42,0.55)',
+              backdropFilter:'blur(2px)', WebkitBackdropFilter:'blur(2px)' }} />
+
+          {/* Panel */}
+          <div style={{
+            position:'relative', width:'min(300px, 88vw)', height:'100%',
+            backgroundColor:DRAWER_BG, display:'flex', flexDirection:'column',
+            boxShadow:'-8px 0 40px rgba(0,0,0,0.18)',
+            backdropFilter:'none', WebkitBackdropFilter:'none',
+            animation:'drawerSlideIn 0.28s cubic-bezier(0.23,1,0.32,1) both',
+          }}>
+            {/* Header */}
+            <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', padding:'16px 20px', borderBottom:`1px solid ${BORDER}`, backgroundColor:DRAWER_BG, flexShrink:0 }}>
+              <Link to="/" onClick={closeAllMenus} style={{ display:'flex', alignItems:'center', gap:8, textDecoration:'none' }}>
+                <Logo size={28} />
+                <span style={{ fontWeight:700, fontSize:16, color:INK }}>
+                  Ethio<span style={{ color:PRIMARY }}>Delala</span>
                 </span>
               </Link>
-              <button
-                onClick={() => setMobileOpen(false)}
-                className="w-9 h-9 rounded-lg hover:bg-ethio-tint flex items-center justify-center"
-                aria-label="Close menu"
-              >
+              <button onClick={() => setMobileOpen(false)} aria-label="Close menu"
+                style={{ width:34, height:34, borderRadius:8, border:'none', background:'transparent', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', color:MUTED }}>
                 <X size={20} />
               </button>
             </div>
 
-            {/* User info strip */}
+            {/* User strip */}
             {isAuthenticated && (
-              <div className="flex items-center gap-3 p-3 bg-ethio-tint rounded-xl mb-5">
-                <div className="w-9 h-9 rounded-full bg-ethio-primary flex items-center justify-center text-white text-sm font-bold select-none">
-                  {user?.name?.[0]?.toUpperCase() ?? 'U'}
+              <div style={{ margin:'14px 14px 0', padding:'12px 14px', backgroundColor:TINT, borderRadius:12, display:'flex', alignItems:'center', gap:12, flexShrink:0 }}>
+                <div style={{ width:40, height:40, borderRadius:'50%', background:'linear-gradient(135deg, #01579B 0%, #29B6F6 100%)', color:'#fff', fontWeight:700, fontSize:15, display:'flex', alignItems:'center', justifyContent:'center', overflow:'hidden', flexShrink:0 }}>
+                  {avatarSrc
+                    ? <img src={avatarSrc} alt="" style={{ width:'100%', height:'100%', objectFit:'cover' }} />
+                    : (user?.name?.[0]?.toUpperCase() ?? 'U')}
                 </div>
-                <div>
-                  <div className="text-sm font-semibold text-ethio-ink">{user?.name}</div>
-                  <div className="text-xs text-ethio-muted">{user?.phone || user?.phone_number}</div>
+                <div style={{ minWidth:0 }}>
+                  <div style={{ fontSize:14, fontWeight:600, color:INK, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{user?.name}</div>
+                  <div style={{ fontSize:12, color:MUTED, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{user?.phone || user?.phone_number}</div>
                 </div>
               </div>
             )}
 
-            {/* Nav links */}
-            <nav className="flex flex-col gap-1 mb-6">
+            {/* Navigation section */}
+            <div style={{ padding:'18px 20px 6px', backgroundColor:DRAWER_BG, flexShrink:0 }}>
+              <span style={{ fontSize:10, fontWeight:700, letterSpacing:'0.1em', textTransform:'uppercase', color:MUTED }}>Navigation</span>
+            </div>
+            <nav style={{ padding:'0 10px', backgroundColor:DRAWER_BG, flexShrink:0 }}>
               {NAV_LINKS.map(({ label, href, isRoute, icon: Icon }) =>
                 isRoute ? (
-                  <Link
-                    key={label}
-                    to={href}
-                    onClick={() => setMobileOpen(false)}
-                    className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-ethio-ink transition hover:bg-ethio-tint"
-                  >
-                    <Icon size={16} className="text-ethio-primary" />
+                  <Link key={label} to={href} onClick={closeAllMenus} style={{ ...navItemBase }}
+                    onMouseEnter={e => e.currentTarget.style.backgroundColor=TINT}
+                    onMouseLeave={e => e.currentTarget.style.backgroundColor='transparent'}>
+                    <span style={iconBox}><Icon size={16} color={PRIMARY} /></span>
                     {label}
                   </Link>
                 ) : (
-                  <button
-                    key={label}
-                    onClick={() => { setMobileOpen(false); handleAnchorNav(href) }}
-                    className="flex items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium text-ethio-ink transition hover:bg-ethio-tint"
-                  >
-                    <Icon size={16} className="text-ethio-primary" />
+                  <button key={label} onClick={() => { closeAllMenus(); handleAnchorNav(href) }}
+                    style={{ ...navItemBase }}
+                    onMouseEnter={e => e.currentTarget.style.backgroundColor=TINT}
+                    onMouseLeave={e => e.currentTarget.style.backgroundColor='transparent'}>
+                    <span style={iconBox}><Icon size={16} color={PRIMARY} /></span>
                     {label}
                   </button>
                 )
               )}
             </nav>
 
-            {/* Action buttons */}
-            <div className="space-y-3">
+            {/* Account section */}
+            {isAuthenticated && (
+              <>
+                <div style={{ padding:'18px 20px 6px', backgroundColor:DRAWER_BG, flexShrink:0 }}>
+                  <span style={{ fontSize:10, fontWeight:700, letterSpacing:'0.1em', textTransform:'uppercase', color:MUTED }}>Account</span>
+                </div>
+                <nav style={{ padding:'0 10px', backgroundColor:DRAWER_BG, flexShrink:0 }}>
+                  {[
+                    { to:'/profile',       Icon:User,          label:'My Profile' },
+                    { to:'/conversations', Icon:MessageCircle, label:'My Chats'   },
+                  ].map(({ to, Icon, label }) => (
+                    <Link key={to} to={to} onClick={closeAllMenus} style={{ ...navItemBase }}
+                      onMouseEnter={e => e.currentTarget.style.backgroundColor=TINT}
+                      onMouseLeave={e => e.currentTarget.style.backgroundColor='transparent'}>
+                      <span style={iconBox}><Icon size={16} color={PRIMARY} /></span>
+                      {label}
+                    </Link>
+                  ))}
+                </nav>
+              </>
+            )}
+
+            {/* Spacer */}
+            <div style={{ flex:1, backgroundColor:DRAWER_BG }} />
+
+            {/* Bottom CTAs */}
+            <div style={{ padding:'14px 14px 28px', borderTop:`1px solid ${BORDER}`, display:'flex', flexDirection:'column', gap:10, flexShrink:0, backgroundColor:DRAWER_BG }}>
               {isAuthenticated ? (
                 <>
-                  <Link
-                    to="/profile"
-                    onClick={() => setMobileOpen(false)}
-                    className="flex items-center gap-2 w-full py-3 px-4 bg-white border border-ethio-primary/30 text-ethio-primary font-semibold rounded-xl text-sm"
-                  >
-                    <User size={16} /> My Profile
+                  <Link to="/list-property" onClick={closeAllMenus}
+                    style={{ display:'flex', alignItems:'center', justifyContent:'center', gap:8, padding:'13px', borderRadius:12, textDecoration:'none', fontSize:15, fontWeight:700, color:'#ffffff', background:'linear-gradient(145deg, #0d6da5 0%, #01579B 100%)', boxShadow:'0 4px 12px -4px rgba(1,87,155,0.45)' }}>
+                    <Plus size={16} /> List Property
                   </Link>
-                  <Link
-                    to="/conversations"
-                    onClick={() => setMobileOpen(false)}
-                    className="flex items-center gap-2 w-full py-3 px-4 bg-white border border-ethio-primary/30 text-ethio-primary font-semibold rounded-xl text-sm"
-                  >
-                    <MessageCircle size={16} /> My Chats
-                  </Link>
-                  <Link
-                    to="/list-property"
-                    onClick={() => setMobileOpen(false)}
-                    className="flex items-center justify-center gap-2 w-full py-3 bg-ethio-accent text-white font-semibold rounded-xl text-sm"
-                  >
-                    <Plus size={16} /> List Properties
-                  </Link>
-                  <button
-                    onClick={() => { handleLogout(); setMobileOpen(false) }}
-                    className="w-full py-3 text-center border border-red-200 text-red-500 font-semibold rounded-xl bg-white text-sm"
-                  >
+                  <button onClick={() => { handleLogout(); closeAllMenus() }}
+                    style={{ padding:'13px', borderRadius:12, border:'1.5px solid #fca5a5', fontSize:15, fontWeight:600, color:'#ef4444', background:DRAWER_BG, cursor:'pointer' }}>
                     Log out
                   </button>
                 </>
               ) : (
-                <>
-                  <Link
-                    to="/login"
-                    state={{ intent: 'add-property' }}
-                    onClick={() => setMobileOpen(false)}
-                    className="block w-full py-3 text-center bg-white border border-ethio-primary/30 text-ethio-primary font-semibold rounded-xl text-sm"
-                  >
-                    List Properties
-                  </Link>
-                  <Link
-                    to="/login"
-                    onClick={() => setMobileOpen(false)}
-                    className="block w-full py-3 text-center bg-ethio-primary text-white font-semibold rounded-xl text-sm"
-                  >
-                    Sign In
-                  </Link>
-                </>
+                <Link to="/login" state={{ intent:'add-property' }} onClick={closeAllMenus}
+                  style={{ display:'flex', alignItems:'center', justifyContent:'center', gap:8, padding:'13px', borderRadius:12, textDecoration:'none', fontSize:15, fontWeight:700, color:'#ffffff', background:'linear-gradient(145deg, #0d6da5 0%, #01579B 100%)', boxShadow:'0 4px 12px -4px rgba(1,87,155,0.45)' }}>
+                  <Plus size={16} /> List Properties
+                </Link>
               )}
             </div>
           </div>
-        </div>
+
+          <style>{`
+            @keyframes drawerSlideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+            @keyframes scaleIn { from { opacity:0; transform: scale(0.94) translateY(-6px); } to { opacity:1; transform: scale(1) translateY(0); } }
+          `}</style>
+        </div>,
+        document.body
       )}
     </>
   )

@@ -1,84 +1,63 @@
 /**
- * PaymentPage.jsx
- *
- * Flow:
- *  1. User selects listing details (type, price) and a visibility plan.
- *  2. For paid plans, user transfers money and uploads a screenshot.
- *  3. createListing() is called — listing is created with backend-default status ('draft').
- *  4. For paid plans, createPayment() records the transfer proof.
- *  5. Listing remains 'draft'. The backend workflow (admin review) controls
- *     when it becomes publicly visible. The frontend never sets status.
- *
- * Rule 6: The backend enforces that only verified properties can be listed.
- * Rule 1/5: owner is derived server-side; we never send owner in the listing body.
+ * PaymentPage.jsx — premium iOS-like redesign
+ * All business logic, API calls, and validation rules preserved exactly.
  */
 import { useState, useRef } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { Zap, Star, CheckCircle, Copy, Check, Upload, X, CreditCard, Home, Flame, Smartphone, Landmark, ReceiptText, ShieldCheck } from 'lucide-react'
+import {
+  Zap, Star, CheckCircle2, Copy, Check, Upload, X,
+  CreditCard, Home, Flame, Smartphone, Landmark,
+  ReceiptText, ShieldCheck, ArrowLeft, BadgeCheck,
+} from 'lucide-react'
 import Navbar from '../components/Navbar.jsx'
 import { createListing, createPayment } from '../services/propertyService.js'
 import { parseDRFError } from '../services/api.js'
 import { propertyLabel as listingTitle } from '../utils/propertyLabel.js'
 
-// ── Plans ────────────────────────────────────────────────────────────────────
 const PLANS = [
   {
-    id: 'free', label: 'Free', rate: 0, icon: <CheckCircle size={22} />,
-    color: '#6B7280', bg: '#F9FAFB', border: '#D1D5DB',
-    desc: 'List at no cost. Standard visibility.',
+    id: 'free',    label: 'Free',          rate: 0,    icon: BadgeCheck,
+    color: '#546E7A', activeBg: '#F5FAFF',  activeBorder: '#D6E8F7',
+    desc: 'List at no cost. Standard visibility in search results.',
   },
   {
-    id: 'boost', label: 'Boost', rate: 0.03, icon: <Zap size={22} />,
-    color: '#01579B', bg: '#E3F2FD', border: '#29B6F6',
-    desc: '3% of listing price. Featured placement + highlighted badge.',
+    id: 'boost',   label: 'Boost',         rate: 0.03, icon: Zap,
+    color: '#01579B', activeBg: '#E3F2FD',  activeBorder: '#29B6F6',
+    desc: '3% fee · Featured placement + highlighted badge.',
   },
   {
-    id: 'premium', label: 'Premium Boost', rate: 0.05, icon: <Star size={22} />,
-    color: '#7C3AED', bg: '#F5F3FF', border: '#A78BFA',
-    desc: '5% of listing price. Homepage spotlight + priority ranking.',
+    id: 'premium', label: 'Premium Boost', rate: 0.05, icon: Star,
+    color: '#7C3AED', activeBg: '#F5F3FF',  activeBorder: '#A78BFA',
+    desc: '5% fee · Homepage spotlight + priority ranking.',
   },
 ]
 
-// ── Payment methods with transfer details ────────────────────────────────────
 const METHODS = [
   {
-    id:              'telebirr',
-    label:           'Tele Birr',
-    detail:          'Send to phone number',
-    value:           '0911 223 344',
-    rawValue:        '0911223344',
-    // Values sent to backend Payment model fields
-    payment_provider:'Telebirr',
-    payment_method:  'Mobile Money',
-    icon:            <Smartphone size={18} />,
+    id: 'telebirr', label: 'Tele Birr',  detail: 'Send to phone number',
+    value: '0911 223 344', rawValue: '0911223344',
+    payment_provider: 'Telebirr', payment_method: 'Mobile Money', icon: Smartphone,
   },
   {
-    id:              'cbebirr',
-    label:           'CBE Birr',
-    detail:          'Send to account number',
-    value:           '1000 1234 5678 12',
-    rawValue:        '10001234567812',
-    payment_provider:'CBE',
-    payment_method:  'Bank Transfer',
-    icon:            <Landmark size={18} />,
+    id: 'cbebirr',  label: 'CBE Birr',   detail: 'Send to account number',
+    value: '1000 1234 5678 12', rawValue: '10001234567812',
+    payment_provider: 'CBE', payment_method: 'Bank Transfer', icon: Landmark,
   },
 ]
 
-// ── Shared input style ────────────────────────────────────────────────────────
-const inp = {
-  display: 'block', width: '100%', padding: '10px 14px', fontSize: 14,
-  color: '#111827', background: '#F9FAFB', border: '1.5px solid #D1D5DB',
-  borderRadius: 10, outline: 'none', boxSizing: 'border-box',
-  transition: 'border-color 0.15s, box-shadow 0.15s',
+/* ── Shared field style helpers ── */
+const fieldStyle = {
+  display:'block', width:'100%', padding:'11px 14px', fontSize:14,
+  color:'#0D1B2A', background:'#ffffff', border:'1.5px solid #D6E8F7',
+  borderRadius:12, outline:'none', boxSizing:'border-box',
+  transition:'border-color 0.15s, box-shadow 0.15s', fontFamily:'inherit',
 }
-const onF = e => { e.target.style.borderColor = '#01579B'; e.target.style.boxShadow = '0 0 0 3px rgba(1,87,155,0.15)' }
-const onB = e => { e.target.style.borderColor = '#D1D5DB'; e.target.style.boxShadow = 'none' }
+const onFocus = e => { e.target.style.borderColor='#29B6F6'; e.target.style.boxShadow='0 0 0 3px rgba(41,182,246,0.15)' }
+const onBlur  = e => { e.target.style.borderColor='#D6E8F7'; e.target.style.boxShadow='none' }
 
-// ─────────────────────────────────────────────────────────────────────────────
 export default function PaymentPage() {
-  const navigate = useNavigate()
-  const location = useLocation()
-
+  const navigate  = useNavigate()
+  const location  = useLocation()
   const selectedProps = location.state?.selectedProps || []
 
   const [plan,           setPlan]           = useState('free')
@@ -86,113 +65,80 @@ export default function PaymentPage() {
   const [loading,        setLoading]        = useState(false)
   const [error,          setError]          = useState('')
   const [copied,         setCopied]         = useState(false)
-  // Screenshot proof — sent directly to backend as a file (ImageField)
-  const [screenshot,     setScreenshot]     = useState(null)   // File
-  const [screenshotPrev, setScreenshotPrev] = useState(null)   // blob URL for preview
+  const [screenshot,     setScreenshot]     = useState(null)
+  const [screenshotPrev, setScreenshotPrev] = useState(null)
   const screenshotRef = useRef(null)
 
-  // Per-property listing details
   const [listingData, setListingData] = useState(
-    () => Object.fromEntries(selectedProps.map(p => [p.id, { price: '', listing_type: 'sale' }]))
+    () => Object.fromEntries(selectedProps.map(p => [p.id, { price:'', listing_type:'sale' }]))
   )
-
   const setField = (propId, field, val) =>
     setListingData(prev => ({ ...prev, [propId]: { ...prev[propId], [field]: val } }))
 
-  const selectedPlan   = PLANS.find(p  => p.id  === plan)
-  const selectedMethod = METHODS.find(m => m.id  === method)
-  const isPaid         = plan !== 'free'
+  const selectedPlan   = PLANS.find(p => p.id === plan)
+  const selectedMethod = METHODS.find(m => m.id === method)
+  const isPaid = plan !== 'free'
 
   const feeRows = selectedProps.map(p => {
     const ld    = listingData[p.id] || {}
-    const price = Number(String(ld.price || '').replace(/\D/g, '')) || 0
+    const price = Number(String(ld.price||'').replace(/\D/g,'')) || 0
     return { ...p, price, fee: Math.round(price * selectedPlan.rate) }
   })
-  const total = feeRows.reduce((s, r) => s + r.fee, 0)
+  const total = feeRows.reduce((s,r) => s + r.fee, 0)
 
-  // ── Copy transfer target to clipboard ──────────────────────────────────────
   const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(selectedMethod.rawValue)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    } catch { /* clipboard unavailable — ignore */ }
+    try { await navigator.clipboard.writeText(selectedMethod.rawValue); setCopied(true); setTimeout(()=>setCopied(false),2000) } catch {}
   }
 
-  // ── Screenshot file pick ───────────────────────────────────────────────────
   const handleScreenshot = (e) => {
     const file = e.target.files[0]
     if (!file) return
-    if (!file.type.startsWith('image/')) {
-      setError('Screenshot must be an image file (JPG, PNG, etc.).')
-      return
-    }
-    setError('')
-    setScreenshot(file)
-    setScreenshotPrev(URL.createObjectURL(file))
-    e.target.value = ''   // allow re-selecting the same file
+    if (!file.type.startsWith('image/')) { setError('Screenshot must be an image file (JPG, PNG, etc.).'); return }
+    setError(''); setScreenshot(file); setScreenshotPrev(URL.createObjectURL(file))
+    e.target.value = ''
   }
 
-  const removeScreenshot = () => {
-    setScreenshot(null)
-    setScreenshotPrev(null)
-  }
+  const removeScreenshot = () => { setScreenshot(null); setScreenshotPrev(null) }
 
-  // ── Publish ────────────────────────────────────────────────────────────────
   const handlePublish = async () => {
     for (const p of selectedProps) {
       const ld = listingData[p.id] || {}
-      if (!ld.price || !String(ld.price).replace(/\D/g, '')) {
+      if (!ld.price || !String(ld.price).replace(/\D/g,'')) {
         setError(`Enter a price for "${listingTitle(p)}".`); return
       }
     }
     if (isPaid && !method)     { setError('Choose a payment method.'); return }
     if (isPaid && !screenshot) { setError('Upload a screenshot of your payment to continue.'); return }
-
-    setLoading(true)
-    setError('')
-
+    setLoading(true); setError('')
     try {
-      // Step 1: Create all listings (status defaults to 'draft' on backend)
       const createdListings = await Promise.all(
         selectedProps.map(p => {
           const ld    = listingData[p.id] || {}
-          const price = Number(String(ld.price || '').replace(/\D/g, ''))
+          const price = Number(String(ld.price||'').replace(/\D/g,''))
           return createListing({
-            property:     p.id,
-            title:        listingTitle(p),
-            listing_type: ld.listing_type || 'sale',
-            price:        String(price),
-            currency:     'ETB',
-            price_period: ld.listing_type === 'rent' ? 'monthly' : 'total',
+            property: p.id, title: listingTitle(p),
+            listing_type: ld.listing_type||'sale',
+            price: String(price), currency:'ETB',
+            price_period: ld.listing_type==='rent' ? 'monthly' : 'total',
           })
         })
       )
-
       if (isPaid) {
-        // Step 2: POST a Payment record for each listing with the screenshot file.
-        // screenshot is an ImageField on the backend — must be multipart/form-data.
         await Promise.all(
           createdListings.map((listing, i) => {
-            const ld  = listingData[selectedProps[i].id] || {}
-            const price = Number(String(ld.price || '').replace(/\D/g, ''))
+            const ld    = listingData[selectedProps[i].id] || {}
+            const price = Number(String(ld.price||'').replace(/\D/g,''))
             const fee   = Math.round(price * selectedPlan.rate)
-
-            const fd = new FormData()
-            fd.append('listing',          listing.id)
-            fd.append('amount',           String(fee))
+            const fd    = new FormData()
+            fd.append('listing', listing.id)
+            fd.append('amount',  String(fee))
             fd.append('payment_provider', selectedMethod.payment_provider)
             fd.append('payment_method',   selectedMethod.payment_method)
-            fd.append('screenshot',       screenshot, screenshot.name)
+            fd.append('screenshot', screenshot, screenshot.name)
             return createPayment(fd)
           })
         )
-        // Listing stays 'draft'. The backend workflow publishes it after
-        // admin verifies the payment screenshot.
       }
-      // Free plan: listing stays 'draft'. The backend sets the default status
-      // on creation and controls when it becomes publicly visible.
-
       navigate('/profile', { state: { submittedListing: true } })
     } catch (err) {
       setError(parseDRFError(err) || err?.message || 'Failed to create listing.')
@@ -201,79 +147,94 @@ export default function PaymentPage() {
     }
   }
 
-  // ── Empty state ────────────────────────────────────────────────────────────
+  /* ── Empty state ── */
   if (selectedProps.length === 0) {
     return (
-      <div className="page-shell min-h-screen bg-white">
+      <div className="min-h-screen" style={{ background:'#F5FAFF' }}>
         <Navbar />
-        <div className="max-w-xl mx-auto px-4 py-20 text-center text-ethio-muted">
-          <p className="text-base font-semibold mb-4">No properties selected.</p>
+        <div className="flex flex-col items-center justify-center py-28 gap-4">
+          <div className="w-16 h-16 rounded-2xl flex items-center justify-center" style={{ background:'#E3F2FD' }}>
+            <CreditCard size={28} style={{ color:'#01579B' }} />
+          </div>
+          <p className="text-base font-bold text-ethio-ink">No properties selected.</p>
           <button onClick={() => navigate('/list-property')}
-            className="px-5 py-2 bg-ethio-primary text-white text-sm font-semibold rounded-full">
-            ← Back to listing
+            className="inline-flex items-center gap-2 rounded-full text-sm font-semibold text-white transition-all hover:-translate-y-px"
+            style={{ padding:'10px 20px', background:'linear-gradient(145deg,#0d6da5,#01579B)', boxShadow:'0 4px 14px -4px rgba(1,87,155,0.45)' }}>
+            <ArrowLeft size={14} /> Back to listing
           </button>
         </div>
       </div>
     )
   }
 
-  // ── Main render ────────────────────────────────────────────────────────────
   return (
-    <div className="page-shell min-h-screen bg-[linear-gradient(180deg,#f3faff_0%,#ffffff_220px)]">
+    <div className="min-h-screen" style={{ background:'linear-gradient(180deg, #F0F8FF 0%, #ffffff 240px)' }}>
       <Navbar />
-      <main className="mx-auto max-w-2xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+      <main className="mx-auto max-w-xl px-4 py-8 sm:px-6 lg:py-10">
 
         {/* Header */}
-        <div className="mb-8 flex items-center justify-between gap-4">
+        <div className="flex items-start justify-between gap-4 mb-8">
           <div>
-            <p className="mb-2 inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-sky-700">
-              <CreditCard size={13} /> Listing checkout
+            <div className="section-chip mb-3">
+              <CreditCard size={11} /> LISTING CHECKOUT
+            </div>
+            <h1 className="text-2xl font-black tracking-tight text-ethio-ink" style={{ letterSpacing:'-0.025em' }}>
+              Choose a visibility plan
+            </h1>
+            <p className="text-sm text-ethio-muted mt-1">
+              Set your listing details, then pick the right level of attention.
             </p>
-            <h1 className="text-3xl font-black tracking-tight text-slate-900">Choose a visibility plan</h1>
-            <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-500">Set your listing details, then choose the level of attention your property deserves.</p>
           </div>
           <button onClick={() => navigate('/profile')}
-            className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:border-sky-200 hover:text-sky-700 transition whitespace-nowrap">
+            className="inline-flex items-center gap-1.5 rounded-full text-sm font-semibold transition-all shrink-0"
+            style={{ padding:'8px 16px', background:'#ffffff', border:'1.5px solid #D6E8F7', color:'#546E7A', boxShadow:'0 1px 4px rgba(1,87,155,0.07)' }}
+            onMouseEnter={e=>{e.currentTarget.style.borderColor='rgba(1,87,155,0.3)';e.currentTarget.style.color='#01579B'}}
+            onMouseLeave={e=>{e.currentTarget.style.borderColor='#D6E8F7';e.currentTarget.style.color='#546E7A'}}>
             Exit
           </button>
         </div>
 
+        {/* Error */}
         {error && (
-          <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+          <div className="mb-5 flex items-center gap-3 p-4 rounded-card-xl text-sm"
+            style={{ background:'#FEF2F2', border:'1px solid #FCA5A5', color:'#DC2626' }}>
+            <X size={14} style={{ flexShrink:0 }} /> {error}
+          </div>
         )}
 
-        {/* ── Listing details (price + type per property) ── */}
-        <div className="mb-7">
-          <p className="mb-3 inline-flex items-center gap-2 text-sm font-bold text-ethio-ink"><Home size={16} className="text-ethio-primary" /> Listing details</p>
-          <div className="space-y-4">
+        {/* ── Listing details ── */}
+        <div className="mb-6">
+          <div className="flex items-center gap-2 text-sm font-bold text-ethio-ink mb-3">
+            <Home size={15} style={{ color:'#01579B' }} /> Listing details
+          </div>
+          <div className="space-y-3">
             {selectedProps.map(p => {
               const ld = listingData[p.id] || {}
               return (
-                <div key={p.id} className="p-4 border border-ethio-border rounded-2xl bg-white/90 shadow-soft">
+                <div key={p.id} className="rounded-card-xl border border-ethio-border p-4"
+                  style={{ background:'#ffffff', boxShadow:'0 2px 8px rgba(1,87,155,0.05)' }}>
                   <p className="text-sm font-bold text-ethio-ink mb-3 truncate">{listingTitle(p)}</p>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#374151', marginBottom: 5 }}>
-                        Listing type <span style={{ color: '#EF4444' }}>*</span>
+                      <label style={{ display:'block', fontSize:12, fontWeight:600, color:'#546E7A', marginBottom:5 }}>
+                        Listing type <span style={{ color:'#EF4444' }}>*</span>
                       </label>
-                      <select value={ld.listing_type || 'sale'}
-                        onChange={e => setField(p.id, 'listing_type', e.target.value)}
-                        style={inp} onFocus={onF} onBlur={onB}>
-                        <option value="sale">For sale</option>
-                        <option value="rent">For rent</option>
+                      <select value={ld.listing_type||'sale'}
+                        onChange={e=>setField(p.id,'listing_type',e.target.value)}
+                        style={fieldStyle} onFocus={onFocus} onBlur={onBlur}>
+                        <option value="sale">For Sale</option>
+                        <option value="rent">For Rent</option>
                       </select>
                     </div>
                     <div>
-                      <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#374151', marginBottom: 5 }}>
-                        Price (ETB{ld.listing_type === 'rent' ? '/mo' : ''}) <span style={{ color: '#EF4444' }}>*</span>
+                      <label style={{ display:'block', fontSize:12, fontWeight:600, color:'#546E7A', marginBottom:5 }}>
+                        Price (ETB{ld.listing_type==='rent'?'/mo':''}) <span style={{ color:'#EF4444' }}>*</span>
                       </label>
-                      <input
-                        type="text" inputMode="numeric"
-                        value={ld.price ? Number(String(ld.price).replace(/\D/g, '')).toLocaleString() : ''}
-                        onChange={e => setField(p.id, 'price', e.target.value.replace(/\D/g, ''))}
-                        placeholder="e.g. 2 500 000"
-                        style={inp} onFocus={onF} onBlur={onB}
-                      />
+                      <input type="text" inputMode="numeric"
+                        value={ld.price ? Number(String(ld.price).replace(/\D/g,'')).toLocaleString() : ''}
+                        onChange={e=>setField(p.id,'price',e.target.value.replace(/\D/g,''))}
+                        placeholder="e.g. 2,500,000"
+                        style={fieldStyle} onFocus={onFocus} onBlur={onBlur} />
                     </div>
                   </div>
                 </div>
@@ -283,108 +244,127 @@ export default function PaymentPage() {
         </div>
 
         {/* ── Visibility plan ── */}
-        <p className="mb-3 inline-flex items-center gap-2 text-sm font-bold text-ethio-ink"><Flame size={16} className="text-orange-500" /> Visibility plan</p>
-        <div className="space-y-3 mb-6">
-          {PLANS.map(p => {
-            const active = plan === p.id
-            return (
-              <button key={p.id} type="button" onClick={() => setPlan(p.id)}
-                style={{
-                  width: '100%', display: 'flex', alignItems: 'center', gap: 16,
-                  padding: '14px 18px', borderRadius: 14, cursor: 'pointer',
-                  textAlign: 'left', transition: 'all 0.15s',
-                  border: `2px solid ${active ? p.border : '#E5E7EB'}`,
-                  background: active ? p.bg : '#fff',
-                }}>
-                <span style={{ color: active ? p.color : '#9CA3AF', flexShrink: 0 }}>{p.icon}</span>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: 700, fontSize: 14, color: active ? p.color : '#111827' }}>{p.label}</div>
-                  <div style={{ fontSize: 12, color: '#6B7280', marginTop: 2 }}>{p.desc}</div>
-                </div>
-                {active && (
-                  <span style={{ width: 20, height: 20, borderRadius: '50%', background: p.color, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                    <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
-                      <path d="M1 4l3 3 5-5" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  </span>
-                )}
-              </button>
-            )
-          })}
+        <div className="mb-6">
+          <div className="flex items-center gap-2 text-sm font-bold text-ethio-ink mb-3">
+            <Flame size={15} style={{ color:'#E07A3E' }} /> Visibility plan
+          </div>
+          <div className="space-y-2">
+            {PLANS.map(p => {
+              const active   = plan === p.id
+              const PlanIcon = p.icon
+              return (
+                <button key={p.id} type="button" onClick={() => setPlan(p.id)}
+                  className="w-full flex items-center gap-4 text-left transition-all duration-200"
+                  style={{
+                    padding:'14px 16px', borderRadius:16, cursor:'pointer',
+                    background: active ? p.activeBg : '#ffffff',
+                    border: `1.5px solid ${active ? p.activeBorder : '#D6E8F7'}`,
+                    boxShadow: active ? `0 4px 16px -6px ${p.color}33` : '0 1px 4px rgba(1,87,155,0.05)',
+                  }}>
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                    style={{ background: active ? p.color : '#F5FAFF', boxShadow: active ? `0 4px 12px -4px ${p.color}55` : 'none', transition:'all 0.2s' }}>
+                    <PlanIcon size={18} style={{ color: active ? '#ffffff' : '#78909C' }} />
+                  </div>
+                  <div className="flex-1">
+                    <div className="text-sm font-bold" style={{ color: active ? p.color : '#0D1B2A' }}>{p.label}</div>
+                    <div className="text-xs text-ethio-muted mt-0.5">{p.desc}</div>
+                  </div>
+                  {/* Radio indicator */}
+                  <div className="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-all"
+                    style={{ borderColor: active ? p.color : '#D6E8F7', background: active ? p.color : 'transparent' }}>
+                    {active && <div style={{ width:8, height:8, borderRadius:'50%', background:'#fff' }} />}
+                  </div>
+                </button>
+              )
+            })}
+          </div>
         </div>
 
         {/* ── Fee breakdown ── */}
         {isPaid && (
-          <div className="border border-ethio-border rounded-2xl overflow-hidden mb-6 bg-white/90 shadow-soft">
-            <div className="flex items-center gap-2 px-5 py-3 border-b border-ethio-border bg-slate-50/80 text-xs font-bold uppercase tracking-[0.1em] text-ethio-muted">
-              <ReceiptText size={14} className="text-ethio-primary" /> Fee summary
+          <div className="mb-6 rounded-card-xl border border-ethio-border overflow-hidden"
+            style={{ background:'#ffffff', boxShadow:'0 2px 8px rgba(1,87,155,0.05)' }}>
+            <div className="flex items-center gap-2 px-4 py-3 border-b border-ethio-border text-xs font-bold uppercase tracking-widest text-ethio-muted"
+              style={{ background:'#F5FAFF' }}>
+              <ReceiptText size={13} style={{ color:'#01579B' }} /> Fee summary
             </div>
             <div className="divide-y divide-ethio-border">
               {feeRows.map((r, i) => (
-                <div key={r.id || i} className="flex items-center justify-between px-5 py-3 text-sm">
-                  <span className="text-ethio-muted truncate max-w-[200px]">{listingTitle(r) || `Property ${i + 1}`}</span>
-                  <span className="font-semibold text-ethio-ink shrink-0 ml-4">ETB {r.fee.toLocaleString()}</span>
+                <div key={r.id||i} className="flex items-center justify-between px-4 py-3 text-sm">
+                  <span className="text-ethio-muted truncate max-w-[200px]">{listingTitle(r)||`Property ${i+1}`}</span>
+                  <span className="font-bold text-ethio-ink shrink-0 ml-4">ETB {r.fee.toLocaleString()}</span>
                 </div>
               ))}
             </div>
-            <div className="flex items-center justify-between px-5 py-4 border-t border-ethio-border bg-ethio-tint">
-              <span className="font-bold text-ethio-primary">Total</span>
-              <span className="font-bold text-ethio-primary text-lg">ETB {total.toLocaleString()}</span>
+            <div className="flex items-center justify-between px-4 py-3.5 border-t border-ethio-border"
+              style={{ background:'linear-gradient(135deg, #E3F2FD 0%, #F5FAFF 100%)' }}>
+              <span className="text-sm font-bold text-ethio-primary">Total due</span>
+              <span className="text-xl font-black text-ethio-primary">ETB {total.toLocaleString()}</span>
             </div>
           </div>
         )}
 
-        {/* ── Payment method selector ── */}
+        {/* ── Payment method ── */}
         {isPaid && (
-          <div className="mb-4">
-            <p className="text-sm font-semibold text-ethio-ink mb-3">Payment method</p>
-            <div className="space-y-3">
-              {METHODS.map(m => (
-                <label key={m.id}
-                  className={`flex items-center gap-3 px-5 py-3.5 border-2 rounded-xl cursor-pointer transition ${
-                    method === m.id
-                      ? 'border-ethio-primary bg-ethio-tint'
-                      : 'border-ethio-border bg-white hover:border-ethio-primary/40'
-                  }`}>
-                  <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition ${
-                    method === m.id ? 'border-ethio-primary' : 'border-ethio-border'
-                  }`}>
-                    {method === m.id && <div className="w-2.5 h-2.5 rounded-full bg-ethio-primary" />}
-                  </div>
-                  <input
-                    type="radio" name="method" value={m.id}
-                    checked={method === m.id} onChange={() => setMethod(m.id)}
-                    className="sr-only"
-                  />
-                  <span className="flex items-center gap-2 text-sm font-medium text-ethio-ink">{m.icon} {m.label}</span>
-                </label>
-              ))}
+          <div className="mb-5">
+            <p className="text-sm font-bold text-ethio-ink mb-3">Payment method</p>
+            <div className="space-y-2">
+              {METHODS.map(m => {
+                const MIcon = m.icon
+                return (
+                  <label key={m.id}
+                    className="flex items-center gap-3 cursor-pointer transition-all duration-200"
+                    style={{
+                      padding:'13px 16px', borderRadius:14,
+                      background: method===m.id ? '#E3F2FD' : '#ffffff',
+                      border: `1.5px solid ${method===m.id ? '#29B6F6' : '#D6E8F7'}`,
+                      boxShadow: method===m.id ? '0 4px 14px -6px rgba(41,182,246,0.3)' : '0 1px 4px rgba(1,87,155,0.05)',
+                    }}>
+                    <input type="radio" name="method" value={m.id}
+                      checked={method===m.id} onChange={()=>setMethod(m.id)} className="sr-only" />
+                    <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+                      style={{ background: method===m.id ? '#01579B' : '#F5FAFF' }}>
+                      <MIcon size={15} style={{ color: method===m.id ? '#fff' : '#78909C' }} />
+                    </div>
+                    <span className="text-sm font-semibold text-ethio-ink flex-1">{m.label}</span>
+                    <div className="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0"
+                      style={{ borderColor: method===m.id ? '#01579B' : '#D6E8F7', background: method===m.id ? '#01579B' : 'transparent' }}>
+                      {method===m.id && <div style={{ width:8, height:8, borderRadius:'50%', background:'#fff' }} />}
+                    </div>
+                  </label>
+                )
+              })}
             </div>
           </div>
         )}
 
-        {/* ── Transfer instructions — shown after method is chosen ── */}
+        {/* ── Transfer instructions ── */}
         {isPaid && selectedMethod && (
-          <div className="mb-6 p-5 rounded-2xl border border-ethio-primary/30 bg-gradient-to-br from-ethio-tint to-white shadow-soft">
-            <p className="text-xs font-semibold text-ethio-muted mb-1 uppercase tracking-wide">
-              <span className="inline-flex items-center gap-2"><ShieldCheck size={14} className="text-ethio-primary" /> {selectedMethod.detail}</span>
-            </p>
-            <div className="flex items-center justify-between gap-3">
+          <div className="mb-6 rounded-card-xl border p-5"
+            style={{ background:'linear-gradient(135deg, #E3F2FD 0%, #ffffff 100%)', borderColor:'rgba(1,87,155,0.2)', boxShadow:'0 4px 16px -6px rgba(1,87,155,0.18)' }}>
+            <div className="flex items-center gap-2 text-xs font-bold text-ethio-muted uppercase tracking-wide mb-3">
+              <ShieldCheck size={13} style={{ color:'#01579B' }} /> {selectedMethod.detail}
+            </div>
+            <div className="flex items-center justify-between gap-3 mb-3">
               <span className="text-2xl font-black text-ethio-ink tracking-widest select-all">
                 {selectedMethod.value}
               </span>
-              <button
-                type="button"
-                onClick={handleCopy}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-ethio-primary/30 bg-white text-ethio-primary text-xs font-semibold hover:bg-ethio-tint transition shrink-0"
-              >
-                {copied ? <><Check size={13} /> Copied</> : <><Copy size={13} /> Copy</>}
+              <button type="button" onClick={handleCopy}
+                className="inline-flex items-center gap-1.5 rounded-full text-xs font-semibold transition-all"
+                style={{
+                  padding:'7px 14px',
+                  background: copied ? '#01579B' : '#ffffff',
+                  color: copied ? '#fff' : '#01579B',
+                  border:'1.5px solid rgba(1,87,155,0.25)',
+                  boxShadow:'0 1px 4px rgba(1,87,155,0.1)',
+                }}>
+                {copied ? <><Check size={12} />Copied</> : <><Copy size={12} />Copy</>}
               </button>
             </div>
-            <p className="text-xs text-ethio-muted mt-2">
-              Send exactly <strong>ETB {total.toLocaleString()}</strong> to the{' '}
-              {selectedMethod.id === 'telebirr' ? 'phone number' : 'account number'} above,
-              then upload a screenshot of the confirmation below to submit your payment proof.
+            <p className="text-xs text-ethio-muted leading-relaxed">
+              Send exactly <strong className="text-ethio-ink">ETB {total.toLocaleString()}</strong> to the{' '}
+              {selectedMethod.id==='telebirr' ? 'phone number' : 'account number'} above,
+              then upload a screenshot of the confirmation below.
             </p>
           </div>
         )}
@@ -392,95 +372,78 @@ export default function PaymentPage() {
         {/* ── Screenshot upload ── */}
         {isPaid && (
           <div className="mb-6">
-            <p className="text-sm font-semibold text-ethio-ink mb-1">
-              Payment screenshot <span className="text-red-500">*</span>
+            <p className="text-sm font-bold text-ethio-ink mb-1">
+              Payment screenshot <span style={{ color:'#EF4444' }}>*</span>
             </p>
             <p className="text-xs text-ethio-muted mb-3">
-              Take a screenshot of your transfer confirmation and upload it here as proof of payment.
+              Upload a screenshot of your transfer confirmation as proof of payment.
             </p>
-
-            {/* Hidden input */}
-            <input
-              ref={screenshotRef}
-              type="file"
-              accept="image/*"
-              className="sr-only"
-              onChange={handleScreenshot}
-            />
+            <input ref={screenshotRef} type="file" accept="image/*" className="sr-only" onChange={handleScreenshot} />
 
             {screenshotPrev ? (
-              /* Preview */
-              <div className="rounded-2xl overflow-hidden border-2 border-ethio-primary/40 bg-ethio-tint/30">
-                <img
-                  src={screenshotPrev}
-                  alt="Payment screenshot preview"
-                  className="w-full max-h-72 object-contain"
-                />
-                <div className="px-4 py-2.5 bg-green-50 border-t border-green-200 flex items-center gap-2">
-                  <CheckCircle size={14} className="text-green-600 shrink-0" />
+              <div className="rounded-card-xl overflow-hidden border"
+                style={{ borderColor:'rgba(1,87,155,0.2)', boxShadow:'0 2px 12px rgba(1,87,155,0.08)' }}>
+                <img src={screenshotPrev} alt="Payment screenshot" className="w-full max-h-64 object-contain" />
+                <div className="px-4 py-3 flex items-center gap-2 border-t border-ethio-border"
+                  style={{ background:'#DCFCE7' }}>
+                  <CheckCircle2 size={14} style={{ color:'#166534', flexShrink:0 }} />
                   <span className="text-xs text-green-700 font-medium truncate flex-1">{screenshot?.name}</span>
-                  <button
-                    type="button"
-                    onClick={() => screenshotRef.current?.click()}
-                    className="text-xs text-ethio-primary underline shrink-0"
-                  >
-                    Change
-                  </button>
-                  <button
-                    type="button"
-                    onClick={removeScreenshot}
-                    className="w-5 h-5 rounded-full bg-red-100 text-red-500 flex items-center justify-center hover:bg-red-500 hover:text-white transition shrink-0"
-                    aria-label="Remove screenshot"
-                  >
-                    <X size={11} />
+                  <button type="button" onClick={() => screenshotRef.current?.click()}
+                    className="text-xs font-semibold text-ethio-primary shrink-0">Change</button>
+                  <button type="button" onClick={removeScreenshot}
+                    className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-all"
+                    style={{ background:'#FEE2E2', color:'#DC2626' }}
+                    onMouseEnter={e=>{e.currentTarget.style.background='#DC2626';e.currentTarget.style.color='#fff'}}
+                    onMouseLeave={e=>{e.currentTarget.style.background='#FEE2E2';e.currentTarget.style.color='#DC2626'}}>
+                    <X size={12} />
                   </button>
                 </div>
               </div>
             ) : (
-              /* Drop-zone / upload button */
-              <button
-                type="button"
-                onClick={() => screenshotRef.current?.click()}
-                className="w-full flex flex-col items-center gap-3 px-4 py-8 rounded-2xl border-2 border-dashed border-ethio-border hover:border-ethio-primary hover:bg-ethio-tint/30 transition cursor-pointer bg-white"
-              >
-                <div className="w-12 h-12 rounded-full bg-ethio-tint flex items-center justify-center">
-                  <Upload size={22} className="text-ethio-primary" />
+              <button type="button" onClick={() => screenshotRef.current?.click()}
+                className="w-full flex flex-col items-center gap-3 py-10 rounded-card-xl border-2 border-dashed cursor-pointer transition-all duration-200"
+                style={{ borderColor:'#B3D9F5', background:'#F5FAFF' }}
+                onMouseEnter={e=>{e.currentTarget.style.borderColor='#29B6F6';e.currentTarget.style.background='#E3F2FD'}}
+                onMouseLeave={e=>{e.currentTarget.style.borderColor='#B3D9F5';e.currentTarget.style.background='#F5FAFF'}}>
+                <div className="w-12 h-12 rounded-2xl flex items-center justify-center"
+                  style={{ background:'#E3F2FD' }}>
+                  <Upload size={22} style={{ color:'#01579B' }} />
                 </div>
                 <div className="text-center">
                   <p className="text-sm font-semibold text-ethio-ink">Click to upload screenshot</p>
-                  <p className="text-xs text-ethio-muted mt-0.5">JPG, PNG or WebP — max 10 MB</p>
+                  <p className="text-xs text-ethio-muted mt-0.5">JPG, PNG or WebP · max 10 MB</p>
                 </div>
               </button>
             )}
           </div>
         )}
 
-        {/* ── Publish button ── */}
-        <button
-          onClick={handlePublish}
+        {/* ── Submit button ── */}
+        <button onClick={handlePublish}
           disabled={loading || (isPaid && !screenshot)}
-          className="w-full py-3.5 bg-ethio-primary text-white font-bold rounded-xl hover:bg-ethio-primary-dark transition disabled:opacity-50 disabled:cursor-not-allowed text-sm shadow-card"
-        >
-        {loading
-            ? (
-              <span className="inline-flex items-center justify-center gap-2">
-                <span className="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                Publishing…
-              </span>
-            )
-            : isPaid
-              ? `Submit & Pay ETB ${total.toLocaleString()}`
-              : '✓ Submit listing'}
+          className="w-full inline-flex items-center justify-center gap-2 rounded-full text-sm font-bold text-white transition-all duration-200 hover:-translate-y-px disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+          style={{
+            padding:'14px',
+            background:'linear-gradient(145deg, #0d6da5 0%, #01579B 100%)',
+            boxShadow:'0 4px 18px -4px rgba(1,87,155,0.5), inset 0 1px 0 rgba(255,255,255,0.15)',
+          }}>
+          {loading ? (
+            <><span className="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> Publishing…</>
+          ) : isPaid ? (
+            <><CreditCard size={15} /> Pay ETB {total.toLocaleString()} &amp; Submit</>
+          ) : (
+            <><CheckCircle2 size={15} /> Submit listing — Free</>
+          )}
         </button>
 
         {isPaid && !screenshot && (
-          <p className="text-center text-xs text-red-400 mt-2">
-            Upload your payment screenshot to enable the publish button.
+          <p className="text-center text-xs text-ethio-muted mt-2">
+            Upload your payment screenshot to enable the submit button.
           </p>
         )}
         {!isPaid && (
           <p className="text-center text-xs text-ethio-muted mt-3">
-            Your listing will be submitted for review. It becomes publicly visible once approved.
+            Your listing will be reviewed before going live.
           </p>
         )}
 

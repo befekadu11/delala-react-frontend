@@ -1,22 +1,22 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
-import { MapPin, Bed, Bath, Ruler, Phone, MessageCircle, ShieldCheck, ArrowLeft, Images, Home, Star, Heart } from 'lucide-react'
+import {
+  MapPin, Bed, Bath, Ruler, Phone, MessageCircle, ShieldCheck,
+  ArrowLeft, Images, Star, Heart, Building2, ChevronLeft, ChevronRight,
+  CheckCircle2, Home, Tag, Eye, Calendar
+} from 'lucide-react'
 import Navbar from '../components/Navbar.jsx'
 import Footer from '../components/Footer.jsx'
-import { getListing, getPropertyImages, getPropertyTypes, getLocations, getFavorites, addFavorite, removeFavorite } from '../services/propertyService.js'
+import {
+  getListing, getPropertyImages, getPropertyTypes, getLocations,
+  getFavorites, addFavorite, removeFavorite
+} from '../services/propertyService.js'
 import { parseDRFError } from '../services/api.js'
 import { formatPrice } from '../data/properties.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { propertyLabel } from '../utils/propertyLabel.js'
 import { useRefetchOnFocus } from '../hooks/useRefetchOnFocus.js'
 
-// Normalise backend listing shape → UI shape
-// NOTE: images live on the separate /api/properties/images/ endpoint — the
-// listing/property response never nests them (confirmed via Django admin) —
-// so `images` (fetched separately) must be passed in and matched by property id.
-// property_type/location come back as bare FK IDs, not expanded objects —
-// typeMap/locMap resolve those IDs to their real name (see UserProfile.jsx
-// for the same pattern).
 function normalise(l, images, typeMap = {}, locMap = {}) {
   const prop = l.property || {}
   const loc  = (typeof prop.location === 'object' && prop.location) ? prop.location : {}
@@ -27,25 +27,19 @@ function normalise(l, images, typeMap = {}, locMap = {}) {
   const primaryImg = myImages.find(img => img.is_primary) || myImages[0]
   const normalised = {
     ...l,
-    listing:   l.listing_type  || l.listing  || '',
-    type:      prop.property_type?.name || typeMap[prop.property_type?.id ?? prop.property_type] || prop.property_type || l.type || '',
-    loc:       loc.neighborhood || loc.sub_city || locMap[prop.location?.id ?? prop.location] || l.loc || '',
-    beds:      prop.bedrooms   ?? l.beds   ?? 0,
-    baths:     prop.bathrooms  ?? l.baths  ?? 0,
-    area:      prop.area_sqm   ?? l.area   ?? 0,
-    img:       primaryImg?.image_url || l.img || '',
-    // description lives on the nested Property object, not the Listing —
-    // spreading ...l alone never picks it up since Listing has no field
-    // of its own by that name.
+    listing:     l.listing_type  || l.listing  || '',
+    type:        prop.property_type?.name || typeMap[prop.property_type?.id ?? prop.property_type] || prop.property_type || l.type || '',
+    loc:         loc.neighborhood || loc.sub_city || locMap[prop.location?.id ?? prop.location] || l.loc || '',
+    beds:        prop.bedrooms   ?? l.beds   ?? 0,
+    baths:       prop.bathrooms  ?? l.baths  ?? 0,
+    area:        prop.area_sqm   ?? l.area   ?? 0,
+    img:         primaryImg?.image_url || l.img || '',
     description: prop.description || l.description || '',
-    agent:     l.property?.owner?.full_name   || l.owner_name  || l.agent  || '',
-    verified:  l.property?.owner?.phone_verified ?? l.is_verified ?? l.verified ?? false,
-    agentPhone:l.property?.owner?.phone_number  || l.owner_phone || l.agentPhone || '',
-    // Keep owner id available for isOwnListing check in the component
-    ownerId:   l.property?.owner?.id ?? l.owner ?? null,
+    agent:       l.property?.owner?.full_name   || l.owner_name  || l.agent  || '',
+    verified:    l.property?.owner?.phone_verified ?? l.is_verified ?? l.verified ?? false,
+    agentPhone:  l.property?.owner?.phone_number  || l.owner_phone || l.agentPhone || '',
+    ownerId:     l.property?.owner?.id ?? l.owner ?? null,
   }
-  // Always build the display title from type + address — don't trust
-  // whatever is stored in the backend's title field (see propertyLabel.js).
   normalised.title = propertyLabel(normalised)
   return normalised
 }
@@ -55,25 +49,22 @@ export default function PropertyDetail() {
   const navigate   = useNavigate()
   const { isAuthenticated, user } = useAuth()
 
-  const [property, setProperty] = useState(null)
+  const [property,  setProperty]  = useState(null)
   const [allImages, setAllImages] = useState([])
-  const [loading,  setLoading]  = useState(true)
-  const [error,    setError]    = useState('')
+  const [loading,   setLoading]   = useState(true)
+  const [error,     setError]     = useState('')
+  const [activeImg, setActiveImg] = useState(0)
 
-  // ── Favorite state ──────────────────────────────────────────────────────────
-  const [isFav,       setIsFav]       = useState(false)
-  const [favId,       setFavId]       = useState(null)
-  const [favLoading,  setFavLoading]  = useState(false)
+  const [isFav,      setIsFav]      = useState(false)
+  const [favId,      setFavId]      = useState(null)
+  const [favLoading, setFavLoading] = useState(false)
 
-  // Load favorite state for this listing once the user is authenticated
   useEffect(() => {
     if (!isAuthenticated) return
     getFavorites()
       .then(data => {
         if (!Array.isArray(data)) return
-        const match = data.find(f =>
-          String(f.property_listing?.id ?? f.property_listing) === String(id)
-        )
+        const match = data.find(f => String(f.property_listing?.id ?? f.property_listing) === String(id))
         if (match) { setIsFav(true); setFavId(match.id) }
         else        { setIsFav(false); setFavId(null) }
       })
@@ -109,11 +100,11 @@ export default function PropertyDetail() {
             const locMap  = Object.fromEntries((Array.isArray(locs)  ? locs  : []).map(l => [l.id, l.neighborhood || l.sub_city || '']))
             const norm = normalise(data, images, typeMap, locMap)
             setProperty(norm)
-            // Keep all images for this property available for the gallery
             const propId = data.property?.id ?? data.property
-            setAllImages((Array.isArray(images) ? images : []).filter(img =>
+            const propImgs = (Array.isArray(images) ? images : []).filter(img =>
               String(img.property) === String(propId) || String(img.property?.id) === String(propId)
-            ))
+            )
+            setAllImages(propImgs)
           })
           .catch(() => setProperty(normalise(data, [])))
       )
@@ -121,110 +112,147 @@ export default function PropertyDetail() {
       .finally(() => setLoading(false))
   }, [id])
 
-  useEffect(() => {
-    setLoading(true)
-    fetchProperty()
-  }, [fetchProperty])
-
-  // Silently re-fetch when the user tabs back or the window regains focus
+  useEffect(() => { setLoading(true); fetchProperty() }, [fetchProperty])
   useRefetchOnFocus(fetchProperty)
 
-  // Rule 16/20: user cannot contact their own listing's owner
   const isOwnListing = user && property &&
     (String(property.ownerId) === String(user.id) ||
      String(property.owner)   === String(user.id) ||
      String(property.owner?.id) === String(user.id))
 
-  // Rule 11/17: contact is only available on published/active listings
   const isActive = property?.status === 'published' || property?.status === 'active'
 
   const handleContact = (type) => {
-    if (!isAuthenticated) {
-      navigate('/login', { state: { from: `/property/${id}` } })
-      return
-    }
+    if (!isAuthenticated) { navigate('/login', { state: { from: `/property/${id}` } }); return }
     if (type === 'message') navigate(`/chat/${id}`)
-    else if (type === 'call') {
-      // Only dial if we have a real number — never fall back to a placeholder
-      if (property.agentPhone) {
-        window.location.href = `tel:${property.agentPhone}`
-      }
-    }
+    else if (type === 'call' && property.agentPhone) window.location.href = `tel:${property.agentPhone}`
   }
 
-  if (loading) {
-    return (
-      <div className="page-shell min-h-screen bg-white">
-        <Navbar />
-        <div className="flex flex-col items-center justify-center py-32 gap-4">
-          <span className="inline-block w-10 h-10 border-4 border-ethio-primary/20 border-t-ethio-primary rounded-full animate-spin" />
-          <p className="text-sm text-ethio-muted">Loading property… (first load may take 30–60 s)</p>
-        </div>
-        <Footer />
-      </div>
-    )
-  }
+  const galleryImgs = allImages.length > 0
+    ? allImages
+    : property?.img ? [{ image_url: property.img }] : []
 
-  if (error || !property) {
-    return (
-      <div className="page-shell min-h-screen bg-white">
-        <Navbar />
-        <div className="flex flex-col items-center justify-center py-32 text-ethio-muted gap-3">
-          <p className="text-xl font-semibold">{error || 'Property not found'}</p>
-          <Link to="/properties" className="text-ethio-primary hover:underline text-sm">← Back to listings</Link>
-        </div>
-        <Footer />
+  if (loading) return (
+    <div className="min-h-screen bg-white">
+      <Navbar />
+      <div className="flex flex-col items-center justify-center py-36 gap-4">
+        <span className="inline-block w-10 h-10 border-4 border-ethio-primary/15 border-t-ethio-primary rounded-full animate-spin" />
+        <p className="text-sm text-ethio-muted">Loading property… first load may take 30–60 s</p>
       </div>
-    )
-  }
+      <Footer />
+    </div>
+  )
+
+  if (error || !property) return (
+    <div className="min-h-screen bg-white">
+      <Navbar />
+      <div className="flex flex-col items-center justify-center py-36 gap-4 text-ethio-muted">
+        <div className="w-16 h-16 rounded-2xl flex items-center justify-center" style={{ background:'#E3F2FD' }}>
+          <Building2 size={28} style={{ color:'#01579B' }} />
+        </div>
+        <p className="text-lg font-bold text-ethio-ink">{error || 'Property not found'}</p>
+        <Link to="/properties" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ethio-primary hover:underline">
+          <ArrowLeft size={14} /> Back to listings
+        </Link>
+      </div>
+      <Footer />
+    </div>
+  )
+
+  const isRent = property.listing === 'rent'
 
   return (
-    <div className="page-shell min-h-screen bg-[linear-gradient(180deg,#f3faff_0%,#ffffff_220px)]">
+    <div className="min-h-screen" style={{ background:'linear-gradient(180deg, #F0F8FF 0%, #ffffff 240px)' }}>
       <Navbar />
 
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-        <div className="mb-6 flex items-center justify-between">
-          <Link to="/properties" className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:border-sky-200 hover:text-sky-700">
-            <ArrowLeft size={15} /> Back to properties
+
+        {/* Top bar */}
+        <div className="flex items-center justify-between mb-6 gap-3 flex-wrap">
+          <Link to="/properties"
+            className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-all duration-200 hover:-translate-y-px"
+            style={{ background:'#ffffff', border:'1.5px solid #D6E8F7', color:'#546E7A', boxShadow:'0 1px 4px rgba(1,87,155,0.07)' }}
+            onMouseEnter={e => { e.currentTarget.style.borderColor='rgba(1,87,155,0.3)'; e.currentTarget.style.color='#01579B' }}
+            onMouseLeave={e => { e.currentTarget.style.borderColor='#D6E8F7'; e.currentTarget.style.color='#546E7A' }}>
+            <ArrowLeft size={14} /> Back to properties
           </Link>
 
-          {/* Favorite button in the page header */}
-          <button
-            onClick={handleFavorite}
-            disabled={favLoading}
-            className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold shadow-sm transition
-              ${isFav
-                ? 'border-red-200 bg-red-50 text-red-500 hover:bg-red-100'
-                : 'border-slate-200 bg-white text-slate-600 hover:border-red-200 hover:text-red-400'}
-              ${favLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
-            aria-label={isFav ? 'Remove from favorites' : 'Add to favorites'}
-          >
-            <Heart size={15} fill={isFav ? 'currentColor' : 'none'} strokeWidth={2} />
-            {isFav ? 'Saved' : 'Save'}
-          </button>
+          {!isOwnListing && (
+            <button onClick={handleFavorite} disabled={favLoading}
+              className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-all duration-200"
+              style={isFav ? {
+                background:'#FEF2F2', border:'1.5px solid #FCA5A5', color:'#EF4444',
+                boxShadow:'0 1px 4px rgba(239,68,68,0.12)', opacity: favLoading ? 0.5 : 1,
+              } : {
+                background:'#ffffff', border:'1.5px solid #D6E8F7', color:'#546E7A',
+                boxShadow:'0 1px 4px rgba(1,87,155,0.07)', opacity: favLoading ? 0.5 : 1,
+              }}>
+              <Heart size={14} fill={isFav ? '#EF4444' : 'none'} stroke={isFav ? '#EF4444' : '#94A3B8'} strokeWidth={2} />
+              {isFav ? 'Saved' : 'Save'}
+            </button>
+          )}
         </div>
 
-        <div className="mb-6 grid gap-3 sm:grid-cols-2">
-          <div className="relative overflow-hidden rounded-[28px] border border-sky-100 bg-white p-2 shadow-[0_20px_60px_-28px_rgba(19,78,130,0.2)]">
-            <div className="relative aspect-[4/3] overflow-hidden rounded-[22px]">
-              <span className="absolute left-3 top-3 z-10 rounded-full bg-[#01579B] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-white">
-                {property.listing === 'sale' ? 'For sale' : 'For rent'}
-              </span>
-              {property.img ? (
-                <img src={property.img} alt={property.title} className="h-full w-full object-cover" />
+        {/* Image gallery */}
+        <div className="mb-8 grid gap-3 sm:grid-cols-2 relative">
+          {/* Main image */}
+          <div className="rounded-card-xl overflow-hidden relative"
+            style={{ boxShadow:'0 4px 20px rgba(1,87,155,0.1)' }}>
+            <div className="relative aspect-[4/3] overflow-hidden">
+              {/* Listing badge */}
+              <div className="absolute top-3 left-3 z-10">
+                <span className="badge" style={{
+                  background: isRent ? '#01579B' : '#E07A3E', color:'#fff',
+                  boxShadow: isRent ? '0 2px 8px rgba(1,87,155,0.45)' : '0 2px 8px rgba(224,122,62,0.45)',
+                }}>
+                  {isRent ? 'For Rent' : 'For Sale'}
+                </span>
+              </div>
+              {galleryImgs.length > 0 ? (
+                <img src={galleryImgs[activeImg]?.image_url} alt={property.title}
+                  className="h-full w-full object-cover" />
               ) : (
-                <div className="flex h-full w-full items-center justify-center bg-sky-50 text-sm font-medium text-slate-500">No photo</div>
+                <div className="h-full w-full flex items-center justify-center"
+                  style={{ background:'#E3F2FD' }}>
+                  <Building2 size={48} style={{ color:'#B3D9F5' }} />
+                </div>
+              )}
+              {/* Gallery nav */}
+              {galleryImgs.length > 1 && (
+                <>
+                  <button onClick={() => setActiveImg(i => (i - 1 + galleryImgs.length) % galleryImgs.length)}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-full transition-all"
+                    style={{ width:36, height:36, background:'rgba(255,255,255,0.9)', boxShadow:'0 2px 8px rgba(0,0,0,0.15)', border:'none', cursor:'pointer' }}>
+                    <ChevronLeft size={18} style={{ color:'#0D1B2A' }} />
+                  </button>
+                  <button onClick={() => setActiveImg(i => (i + 1) % galleryImgs.length)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-full transition-all"
+                    style={{ width:36, height:36, background:'rgba(255,255,255,0.9)', boxShadow:'0 2px 8px rgba(0,0,0,0.15)', border:'none', cursor:'pointer' }}>
+                    <ChevronRight size={18} style={{ color:'#0D1B2A' }} />
+                  </button>
+                  <div className="absolute bottom-3 right-3 px-2.5 py-1 rounded-full text-xs font-semibold text-white"
+                    style={{ background:'rgba(0,0,0,0.55)', backdropFilter:'blur(8px)' }}>
+                    <Images size={11} className="inline mr-1" />{activeImg + 1}/{galleryImgs.length}
+                  </div>
+                </>
               )}
             </div>
           </div>
 
-          <div className="grid gap-3">
-            {[1, 2].map(i => {
-              const extra = allImages.filter(img => img.image_url !== property.img)[i - 1]
+          {/* Thumbnail grid */}
+          <div className="grid gap-3" style={{ gridTemplateRows:'1fr 1fr' }}>
+            {[0, 1].map(i => {
+              const img = galleryImgs.filter(img => img.image_url !== galleryImgs[activeImg]?.image_url)[i]
               return (
-                <div key={i} className="overflow-hidden rounded-[24px] border border-sky-100 bg-white p-2 shadow-[0_20px_60px_-28px_rgba(19,78,130,0.2)]">
-                  <div className="aspect-[2/1] overflow-hidden rounded-[18px] bg-sky-50">
-                    {extra ? <img src={extra.image_url} alt={`Photo ${i + 1}`} className="h-full w-full object-cover" /> : <div className="h-full w-full bg-sky-50" />}
+                <div key={i} onClick={() => img && setActiveImg(galleryImgs.indexOf(img))}
+                  className="rounded-card-lg overflow-hidden cursor-pointer"
+                  style={{ boxShadow:'0 2px 12px rgba(1,87,155,0.08)' }}>
+                  <div className="aspect-[2/1] overflow-hidden" style={{ background:'#E3F2FD' }}>
+                    {img
+                      ? <img src={img.image_url} alt={`Photo ${i + 2}`} className="h-full w-full object-cover hover:scale-105 transition-transform duration-500" />
+                      : <div className="h-full w-full flex items-center justify-center">
+                          <Building2 size={24} style={{ color:'#B3D9F5' }} />
+                        </div>}
                   </div>
                 </div>
               )
@@ -232,54 +260,80 @@ export default function PropertyDetail() {
           </div>
         </div>
 
-        <div className="grid gap-8 lg:grid-cols-[1.6fr_0.9fr]">
+        {/* Content */}
+        <div className="grid gap-8 lg:grid-cols-[1.65fr_0.85fr]">
+
+          {/* Left column */}
           <div>
-            <div className="mb-5 flex flex-wrap items-center gap-3">
-              <span className="inline-flex items-center gap-2 rounded-full bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700">
-                <Home size={13} /> {property.listing === 'sale' ? 'Sale' : 'Rent'}
+            {/* Status badges */}
+            <div className="flex flex-wrap items-center gap-2 mb-4">
+              <span className="badge badge-primary">
+                <Home size={11} /> {isRent ? 'Rental' : 'For Sale'}
               </span>
               {property.verified && (
-                <span className="inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1.5 text-xs font-semibold text-emerald-700">
-                  <ShieldCheck size={13} /> Verified owner
+                <span className="badge badge-verified flex items-center gap-1">
+                  <ShieldCheck size={11} /> Verified owner
+                </span>
+              )}
+              {property.type && (
+                <span className="badge badge-primary">
+                  <Tag size={11} /> {property.type}
                 </span>
               )}
             </div>
 
-            <h1 className="text-3xl font-black tracking-tight text-slate-900">{property.title}</h1>
-            <p className="mt-3 flex items-center gap-2 text-sm text-slate-600">
-              <MapPin size={15} className="text-sky-700" /> {property.loc}
-            </p>
+            {/* Title & location */}
+            <h1 className="text-2xl font-black text-ethio-ink mb-2" style={{ letterSpacing:'-0.025em' }}>
+              {property.title}
+            </h1>
+            {property.loc && (
+              <p className="flex items-center gap-2 text-sm text-ethio-muted mb-5">
+                <MapPin size={15} style={{ color:'#01579B', flexShrink:0 }} /> {property.loc}
+              </p>
+            )}
 
-            <div className="mt-5 flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-              {property.beds > 0 && <span className="inline-flex items-center gap-2"><Bed size={15} className="text-sky-700" /> {property.beds} Beds</span>}
-              {property.baths > 0 && <span className="inline-flex items-center gap-2"><Bath size={15} className="text-sky-700" /> {property.baths} Baths</span>}
-              {property.area > 0 && <span className="inline-flex items-center gap-2"><Ruler size={15} className="text-sky-700" /> {property.area} m²</span>}
+            {/* Metadata bar */}
+            <div className="flex flex-wrap items-center gap-3 rounded-card p-4 mb-6 border"
+              style={{ background:'#F5FAFF', borderColor:'#D6E8F7' }}>
+              {property.beds  > 0 && <span className="flex items-center gap-2 text-sm text-ethio-muted"><Bed  size={16} style={{ color:'#01579B' }} /><strong>{property.beds}</strong> Beds</span>}
+              {property.baths > 0 && <span className="flex items-center gap-2 text-sm text-ethio-muted"><Bath size={16} style={{ color:'#01579B' }} /><strong>{property.baths}</strong> Baths</span>}
+              {property.area  > 0 && <span className="flex items-center gap-2 text-sm text-ethio-muted"><Ruler size={16} style={{ color:'#01579B' }} /><strong>{property.area}</strong> m²</span>}
             </div>
 
-            <div className="mt-6 rounded-[24px] border border-slate-200 bg-white p-5 shadow-sm">
-              <div className="mb-3 flex items-center gap-2">
-                <Star size={18} className="text-amber-500 fill-amber-500" />
-                <p className="text-lg font-bold text-slate-900">Price</p>
+            {/* Price card */}
+            <div className="rounded-card-xl border border-ethio-border mb-6 p-5"
+              style={{ background:'#ffffff', boxShadow:'0 2px 12px rgba(1,87,155,0.07)' }}>
+              <div className="flex items-center gap-2 mb-2">
+                <Star size={16} className="text-amber-400 fill-amber-400" />
+                <span className="text-sm font-bold text-ethio-ink">Asking Price</span>
               </div>
-              <p className="text-3xl font-black tracking-tight text-[#01579B]">{formatPrice(Number(property.price) || 0, property.listing)}</p>
+              <div className="font-display font-black text-3xl text-ethio-primary" style={{ letterSpacing:'-0.025em' }}>
+                {formatPrice(Number(property.price) || 0, property.listing)}
+              </div>
+              {isRent && <p className="text-xs text-ethio-muted mt-1">per month · negotiable</p>}
             </div>
 
+            {/* Description */}
             {property.description && (
-              <div className="mt-6 rounded-[24px] border border-slate-200 bg-white p-5 shadow-sm">
-                <div className="mb-3 flex items-center gap-2">
-                  <Images size={18} className="text-sky-700" />
-                  <p className="text-lg font-bold text-slate-900">Overview</p>
+              <div className="rounded-card-xl border border-ethio-border mb-6 p-5"
+                style={{ background:'#ffffff', boxShadow:'0 2px 12px rgba(1,87,155,0.07)' }}>
+                <div className="flex items-center gap-2 mb-3">
+                  <Eye size={16} style={{ color:'#01579B' }} />
+                  <p className="text-base font-bold text-ethio-ink">Overview</p>
                 </div>
-                <p className="text-sm leading-7 text-slate-600">{property.description}</p>
+                <p className="text-sm leading-7 text-ethio-muted">{property.description}</p>
               </div>
             )}
 
-            <div className="mt-6 overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-sm">
-              <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-3">
-                <MapPin size={16} className="text-sky-700" />
-                <p className="text-base font-bold text-slate-900">Location</p>
+            {/* Map */}
+            <div className="rounded-card-xl border border-ethio-border overflow-hidden"
+              style={{ boxShadow:'0 2px 12px rgba(1,87,155,0.07)' }}>
+              <div className="flex items-center gap-2 px-5 py-3 border-b border-ethio-border"
+                style={{ background:'#F5FAFF' }}>
+                <MapPin size={15} style={{ color:'#01579B' }} />
+                <p className="text-sm font-bold text-ethio-ink">Location</p>
               </div>
-              <div className="aspect-[16/9] w-full bg-sky-50">
+              <div style={{ aspectRatio:'16/9', width:'100%' }}>
                 <iframe
                   title="Property location"
                   src={`https://maps.google.com/maps?q=${encodeURIComponent((property.loc || 'Addis Ababa') + ', Ethiopia')}&output=embed`}
@@ -291,54 +345,86 @@ export default function PropertyDetail() {
             </div>
           </div>
 
-          <aside className="lg:pt-2">
-            <div className="sticky top-24 rounded-[28px] border border-slate-200 bg-white p-5 shadow-[0_20px_60px_-32px_rgba(1,87,155,0.22)]">
-              <div className="mb-5 flex flex-col items-center text-center">
-                <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-[#01579B] to-[#29B6F6] text-xl font-black text-white shadow-lg shadow-sky-500/20">
+          {/* Right sidebar */}
+          <aside>
+            <div className="sticky top-24 rounded-card-2xl border overflow-hidden"
+              style={{
+                background:'#ffffff', borderColor:'#D6E8F7',
+                boxShadow:'0 8px 32px -8px rgba(1,87,155,0.18), 0 2px 8px rgba(1,87,155,0.06)',
+              }}>
+              {/* Agent header */}
+              <div className="px-5 py-5 border-b border-ethio-border text-center"
+                style={{ background:'linear-gradient(135deg, #F0F8FF 0%, #ffffff 100%)' }}>
+                <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full text-2xl font-black text-white"
+                  style={{ background:'linear-gradient(135deg, #01579B 0%, #29B6F6 100%)', boxShadow:'0 6px 18px -4px rgba(1,87,155,0.45)' }}>
                   {property.agent?.[0]?.toUpperCase() ?? 'B'}
                 </div>
-                <p className="text-lg font-black text-slate-900">{property.agent || 'Property Owner'}</p>
+                <p className="text-base font-black text-ethio-ink">{property.agent || 'Property Owner'}</p>
                 {property.verified && (
-                  <span className="mt-2 inline-flex items-center gap-2 rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-700">
-                    <ShieldCheck size={12} /> Verified
+                  <span className="mt-2 inline-flex items-center gap-1.5 badge badge-verified">
+                    <ShieldCheck size={11} /> Verified Owner
                   </span>
                 )}
               </div>
 
-              {isOwnListing ? (
-                <p className="rounded-2xl bg-slate-50 px-4 py-3 text-center text-sm text-slate-600">
-                  This is your listing. Manage it from your <Link to="/profile" className="font-bold text-[#01579B] underline">profile</Link>.
-                </p>
-              ) : !isActive ? (
-                <p className="rounded-2xl bg-slate-50 px-4 py-3 text-center text-sm text-slate-600">
-                  This listing is not currently available for contact.
-                </p>
-              ) : (
-                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
-                  <button onClick={() => handleContact('message')} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#01579B] px-4 py-3 text-sm font-bold text-white shadow-lg shadow-sky-500/20 transition hover:bg-[#013d6e]">
-                    <MessageCircle size={15} /> Message
-                  </button>
-                  <button onClick={() => handleContact('call')} disabled={!property.agentPhone} title={property.agentPhone ? `Call ${property.agentPhone}` : 'Phone number not available'} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 transition hover:border-sky-200 hover:text-sky-700 disabled:cursor-not-allowed disabled:opacity-50">
-                    <Phone size={15} /> Call
-                  </button>
-                </div>
-              )}
+              {/* Actions */}
+              <div className="p-5">
+                {isOwnListing ? (
+                  <p className="rounded-xl p-4 text-center text-sm text-ethio-muted"
+                    style={{ background:'#F5FAFF', border:'1px solid #D6E8F7' }}>
+                    This is your listing. Manage it from your{' '}
+                    <Link to="/profile" className="font-bold text-ethio-primary underline">profile</Link>.
+                  </p>
+                ) : !isActive ? (
+                  <p className="rounded-xl p-4 text-center text-sm text-ethio-muted"
+                    style={{ background:'#F5FAFF', border:'1px solid #D6E8F7' }}>
+                    This listing is not currently available.
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-2.5">
+                    <button onClick={() => handleContact('message')}
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-full text-sm font-bold text-white py-3 transition-all hover:-translate-y-px btn-shine"
+                      style={{ background:'linear-gradient(145deg, #0d6da5, #01579B)', boxShadow:'0 4px 14px -4px rgba(1,87,155,0.45)' }}>
+                      <MessageCircle size={15} /> Send Message
+                    </button>
+                    <button onClick={() => handleContact('call')}
+                      disabled={!property.agentPhone}
+                      title={property.agentPhone ? `Call ${property.agentPhone}` : 'No phone available'}
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-full text-sm font-bold py-3 transition-all hover:-translate-y-px disabled:opacity-50 disabled:cursor-not-allowed"
+                      style={{ background:'#ffffff', border:'1.5px solid #D6E8F7', color:'#0D1B2A', boxShadow:'0 1px 4px rgba(1,87,155,0.07)' }}>
+                      <Phone size={15} style={{ color:'#01579B' }} /> Call Owner
+                    </button>
+                  </div>
+                )}
 
-              {/* Favorite button — always shown regardless of own/contact state */}
-              {!isOwnListing && (
-                <button
-                  onClick={handleFavorite}
-                  disabled={favLoading}
-                  className={`mt-3 w-full inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition
-                    ${isFav
-                      ? 'border-red-200 bg-red-50 text-red-500 hover:bg-red-100'
-                      : 'border-slate-200 bg-white text-slate-600 hover:border-red-200 hover:text-red-400'}
-                    ${favLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
-                >
-                  <Heart size={15} fill={isFav ? 'currentColor' : 'none'} strokeWidth={2} />
-                  {isFav ? 'Saved to favorites' : 'Save to favorites'}
-                </button>
-              )}
+                {/* Favorite */}
+                {!isOwnListing && (
+                  <button onClick={handleFavorite} disabled={favLoading}
+                    className="mt-3 w-full inline-flex items-center justify-center gap-2 rounded-full py-2.5 text-sm font-semibold transition-all"
+                    style={isFav ? {
+                      background:'#FEF2F2', border:'1.5px solid #FCA5A5', color:'#EF4444', opacity: favLoading ? 0.5 : 1,
+                    } : {
+                      background:'#F5FAFF', border:'1.5px solid #D6E8F7', color:'#546E7A', opacity: favLoading ? 0.5 : 1,
+                    }}>
+                    <Heart size={14} fill={isFav ? '#EF4444' : 'none'} stroke={isFav ? '#EF4444' : '#94A3B8'} strokeWidth={2} />
+                    {isFav ? 'Saved to favorites' : 'Save to favorites'}
+                  </button>
+                )}
+
+                {/* Key facts */}
+                <div className="mt-5 pt-5 border-t border-ethio-border space-y-2.5">
+                  {[
+                    [CheckCircle2, 'Verified listing'],
+                    [ShieldCheck, 'ID-checked owner'],
+                    [Calendar, 'Instant inquiry response'],
+                  ].map(([Icon, text]) => (
+                    <div key={text} className="flex items-center gap-2 text-xs text-ethio-muted">
+                      <Icon size={13} style={{ color:'#01579B', flexShrink:0 }} />
+                      {text}
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           </aside>
         </div>

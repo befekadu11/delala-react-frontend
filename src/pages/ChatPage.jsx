@@ -1,6 +1,9 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { Send, ArrowLeft, Phone, CheckCheck, MessageCircle, Clock } from 'lucide-react'
+import {
+  Send, ArrowLeft, Phone, CheckCheck, MessageCircle,
+  MapPin, Bed, Bath, ShieldCheck, Building2,
+} from 'lucide-react'
 import Navbar from '../components/Navbar.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { getListing, getPropertyTypes, getLocations } from '../services/propertyService.js'
@@ -13,299 +16,399 @@ import { formatPrice } from '../data/properties.js'
 import { propertyLabel } from '../utils/propertyLabel.js'
 import { useRefetchOnFocus } from '../hooks/useRefetchOnFocus.js'
 
-function nowTime() {
-  const d = new Date()
+function fmtTime(iso) {
+  if (!iso) {
+    const d = new Date()
+    return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`
+  }
+  const d = new Date(iso)
   return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`
 }
 
-function formatMsgTime(isoStr) {
-  if (!isoStr) return nowTime()
-  const d = new Date(isoStr)
-  return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`
+function fmtDate(iso) {
+  if (!iso) return ''
+  const d = new Date(iso)
+  const now = new Date()
+  const diff = (now - d) / 1000
+  if (diff < 60)       return 'Just now'
+  if (diff < 3600)     return `${Math.floor(diff/60)}m ago`
+  if (diff < 86400)    return fmtTime(iso)
+  return d.toLocaleDateString('en-ET', { month:'short', day:'numeric' })
 }
 
 export default function ChatPage() {
-  const { propertyId } = useParams()   // this is actually a listing id
+  const { propertyId } = useParams()
   const { user }       = useAuth()
   const bottomRef      = useRef(null)
+  const inputRef       = useRef(null)
 
-  const [listing,    setListing]    = useState(null)
-  const [convId,     setConvId]     = useState(null)
-  const [messages,   setMessages]   = useState([])
-  const [input,      setInput]      = useState('')
-  const [loading,    setLoading]    = useState(true)
-  const [sending,    setSending]    = useState(false)
-  const [error,      setError]      = useState('')
+  const [listing,   setListing]   = useState(null)
+  const [convId,    setConvId]    = useState(null)
+  const [messages,  setMessages]  = useState([])
+  const [input,     setInput]     = useState('')
+  const [loading,   setLoading]   = useState(true)
+  const [sending,   setSending]   = useState(false)
+  const [error,     setError]     = useState('')
 
-  // Normalise listing shape
-  // property_type/location come back as bare FK IDs, not expanded objects —
-  // typeMap/locMap resolve those IDs to their real name (see UserProfile.jsx
-  // for the same pattern).
-  const normListing = (l, typeMap = {}, locMap = {}) => {
+  const normListing = (l, typeMap={}, locMap={}) => {
     const prop = l.property || {}
-    const loc  = (typeof prop === 'object' ? prop.location : null) || {}
-    const normalised = {
+    const loc  = (typeof prop.location==='object' ? prop.location : null) || {}
+    const n = {
       ...l,
-      listing:   l.listing_type || '',
-      type:      prop.property_type?.name || typeMap[prop.property_type] || prop.property_type || '',
-      loc:       loc.neighborhood || loc.sub_city || locMap[prop.location] || '',
-      img:       l.primary_image?.image_url || '',
-      // Use real owner data from nested property object if available
-      agent:     prop.owner?.full_name || l.owner_name || 'Property Owner',
-      verified:  prop.owner?.phone_verified ?? l.is_verified ?? false,
-      // Only store real phone — never fall back to a placeholder number
-      agentPhone:prop.owner?.phone_number || l.owner_phone || '',
-      price:     l.price        || 0,
-      beds:      prop.bedrooms  ?? 0,
-      baths:     prop.bathrooms ?? 0,
+      listing:     l.listing_type || '',
+      type:        prop.property_type?.name || typeMap[prop.property_type] || '',
+      loc:         loc.neighborhood || loc.sub_city || locMap[prop.location] || '',
+      img:         l.primary_image?.image_url || '',
+      agent:       prop.owner?.full_name || l.owner_name || 'Property Owner',
+      agentAvatar: prop.owner?.avatar_url || prop.owner?.avatarUrl || l.owner_avatar || null,
+      verified:    prop.owner?.phone_verified ?? l.is_verified ?? false,
+      agentPhone:  prop.owner?.phone_number || l.owner_phone || '',
+      price:       l.price || 0,
+      beds:        prop.bedrooms ?? 0,
+      baths:       prop.bathrooms ?? 0,
     }
-    normalised.title = propertyLabel(normalised)
-    return normalised
+    n.title = propertyLabel(n)
+    return n
   }
 
-  // On mount: load listing, find/create conversation, load messages
   useEffect(() => {
     if (!user || !propertyId) return
     let cancelled = false
-    setLoading(true)
-    setError('')
+    setLoading(true); setError('')
 
     Promise.all([getListing(propertyId), getPropertyTypes(), getLocations()])
       .then(async ([listingData, tData, locData]) => {
         if (cancelled) return
-        const typeMap = Object.fromEntries((Array.isArray(tData) ? tData : []).map(t => [t.id, t.name]))
-        const locMap  = Object.fromEntries((Array.isArray(locData) ? locData : []).map(l => [l.id, l.neighborhood || l.sub_city || '']))
-        const norm = normListing(listingData, typeMap, locMap)
-        setListing(norm)
+        const typeMap = Object.fromEntries((Array.isArray(tData)?tData:[]).map(t=>[t.id,t.name]))
+        const locMap  = Object.fromEntries((Array.isArray(locData)?locData:[]).map(l=>[l.id,l.neighborhood||l.sub_city||'']))
+        setListing(normListing(listingData, typeMap, locMap))
 
-        // Rule 20/21: user cannot start a conversation with themselves
         const listingOwnerId = listingData.owner || listingData.property?.owner
         if (String(listingOwnerId) === String(user.id)) {
-          setError('You cannot contact yourself — this is your own listing.')
-          setLoading(false)
-          return
+          setError('You cannot contact yourself — this is your own listing.'); setLoading(false); return
         }
-
-        // Rule 24: listing must be published before conversations can be created
         if (listingData.status && listingData.status !== 'published') {
-          setError('This listing is not currently available for messaging.')
-          setLoading(false)
-          return
+          setError('This listing is not currently available for messaging.'); setLoading(false); return
         }
 
-        // Find existing conversation for this listing, or create one
         const convs = await getConversations()
-        const existing = (Array.isArray(convs) ? convs : []).find(
-          c => String(c.property_listing) === String(propertyId) ||
-               String(c.property_listing?.id) === String(propertyId)
+        const existing = (Array.isArray(convs)?convs:[]).find(
+          c => String(c.property_listing)===String(propertyId) || String(c.property_listing?.id)===String(propertyId)
         )
-
         let cid
-        if (existing) {
-          cid = existing.id
-        } else {
-          // Rule 23: backend derives sender/owner from auth token — never send owner/customer
-          const newConv = await createConversation({
-            property_listing: propertyId,
-          })
-          cid = newConv.id
-        }
+        if (existing) { cid = existing.id }
+        else { const nc = await createConversation({ property_listing: propertyId }); cid = nc.id }
         if (cancelled) return
         setConvId(cid)
 
-        // Load messages for this conversation
         const allMsgs = await getMessages()
         if (cancelled) return
-        const mine = (Array.isArray(allMsgs) ? allMsgs : [])
-          .filter(m => String(m.conversation) === String(cid))
-          .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+        const mine = (Array.isArray(allMsgs)?allMsgs:[])
+          .filter(m=>String(m.conversation)===String(cid))
+          .sort((a,b)=>new Date(a.created_at)-new Date(b.created_at))
         setMessages(mine)
-
-        // Mark unread messages as read
-        mine
-          .filter(m => !m.is_read && String(m.sender) !== String(user.id))
-          .forEach(m => markMessageRead(m.id).catch(() => {}))
+        mine.filter(m=>!m.is_read && String(m.sender)!==String(user.id))
+            .forEach(m=>markMessageRead(m.id).catch(()=>{}))
       })
       .catch(err => { if (!cancelled) setError(parseDRFError(err)) })
       .finally(()  => { if (!cancelled) setLoading(false) })
-
     return () => { cancelled = true }
   }, [propertyId, user])
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+    bottomRef.current?.scrollIntoView({ behavior:'smooth' })
   }, [messages])
 
-  // Poll for new messages every 15 s and on window focus so the chat
-  // doesn't feel static — no WebSocket needed for a basic implementation.
   const fetchMessages = useCallback(async () => {
     if (!convId) return
     try {
       const allMsgs = await getMessages()
-      const mine = (Array.isArray(allMsgs) ? allMsgs : [])
-        .filter(m => String(m.conversation) === String(convId))
-        .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+      const mine = (Array.isArray(allMsgs)?allMsgs:[])
+        .filter(m=>String(m.conversation)===String(convId))
+        .sort((a,b)=>new Date(a.created_at)-new Date(b.created_at))
       setMessages(mine)
-      mine
-        .filter(m => !m.is_read && String(m.sender) !== String(user?.id))
-        .forEach(m => markMessageRead(m.id).catch(() => {}))
+      mine.filter(m=>!m.is_read && String(m.sender)!==String(user?.id))
+          .forEach(m=>markMessageRead(m.id).catch(()=>{}))
     } catch {}
   }, [convId, user])
 
-  useRefetchOnFocus(fetchMessages, 0) // re-fetch on every focus, no debounce for chat
-
+  useRefetchOnFocus(fetchMessages, 0)
   useEffect(() => {
     if (!convId) return
-    const interval = setInterval(fetchMessages, 15000)
-    return () => clearInterval(interval)
+    const iv = setInterval(fetchMessages, 15000)
+    return () => clearInterval(iv)
   }, [convId, fetchMessages])
 
   const send = useCallback(async () => {
     const text = input.trim()
     if (!text || !convId || sending) return
     setSending(true)
-    // Optimistic UI
-    const optimistic = { id: `tmp-${Date.now()}`, conversation: convId, sender: user.id, content: text, is_read: false, created_at: new Date().toISOString(), _sending: true }
-    setMessages(prev => [...prev, optimistic])
+    const optimistic = { id:`tmp-${Date.now()}`, conversation:convId, sender:user.id, content:text, is_read:false, created_at:new Date().toISOString(), _sending:true }
+    setMessages(prev=>[...prev, optimistic])
     setInput('')
+    inputRef.current?.focus()
     try {
-      const saved = await sendMessage({
-        conversation: convId,
-        content:      text,
-      })
-      setMessages(prev => prev.map(m => m.id === optimistic.id ? { ...saved, _sending: false } : m))
-    } catch (_) {
-      // Remove optimistic message on failure
-      setMessages(prev => prev.filter(m => m.id !== optimistic.id))
-    } finally {
-      setSending(false)
-    }
+      const saved = await sendMessage({ conversation:convId, content:text })
+      setMessages(prev=>prev.map(m=>m.id===optimistic.id ? {...saved,_sending:false} : m))
+    } catch {
+      setMessages(prev=>prev.filter(m=>m.id!==optimistic.id))
+    } finally { setSending(false) }
   }, [input, convId, sending, user])
 
   const handleKey = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() }
+    if (e.key==='Enter' && !e.shiftKey) { e.preventDefault(); send() }
   }
 
-  if (loading) {
-    return (
-      <div className="page-shell" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-        <Navbar />
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-          <span style={{ display: 'inline-block', width: 36, height: 36, border: '4px solid rgba(1,87,155,0.15)', borderTopColor: '#01579B', borderRadius: '50%', animation: 'spin 0.7s linear infinite' }} />
-          <p style={{ fontSize: 13, color: '#9CA3AF' }}>Loading chat… (first load may take 30–60 s)</p>
-        </div>
-        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+  /* ── Loading ── */
+  if (loading) return (
+    <div className="min-h-screen flex flex-col" style={{ background:'#F5FAFF' }}>
+      <Navbar />
+      <div className="flex-1 flex flex-col items-center justify-center gap-4">
+        <span className="inline-block w-10 h-10 border-4 border-ethio-primary/15 border-t-ethio-primary rounded-full animate-spin" />
+        <p className="text-sm text-ethio-muted">Loading chat… first load may take 30–60 s</p>
       </div>
-    )
-  }
+    </div>
+  )
 
-  if (error || !listing) {
-    return (
-      <div className="page-shell" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-        <Navbar />
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-          <p style={{ fontSize: 16, fontWeight: 600, color: '#374151' }}>{error || 'Listing not found'}</p>
-          <Link to="/properties" style={{ color: '#01579B', fontSize: 13 }}>← Back to listings</Link>
+  /* ── Error ── */
+  if (error || !listing) return (
+    <div className="min-h-screen flex flex-col" style={{ background:'#F5FAFF' }}>
+      <Navbar />
+      <div className="flex-1 flex flex-col items-center justify-center gap-4">
+        <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-2"
+          style={{ background:'#E3F2FD' }}>
+          <MessageCircle size={28} style={{ color:'#01579B' }} />
         </div>
+        <p className="text-base font-bold text-ethio-ink">{error||'Listing not found'}</p>
+        <Link to="/properties"
+          className="inline-flex items-center gap-2 rounded-full text-sm font-semibold text-white transition-all hover:-translate-y-px"
+          style={{ padding:'10px 20px', background:'linear-gradient(145deg,#0d6da5,#01579B)', boxShadow:'0 4px 14px -4px rgba(1,87,155,0.45)' }}>
+          <ArrowLeft size={14} /> Browse properties
+        </Link>
       </div>
-    )
-  }
+    </div>
+  )
+
+  const isRent = listing.listing === 'rent'
 
   return (
-    <div className="page-shell" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+    <div className="min-h-screen flex flex-col" style={{ background:'#F5FAFF' }}>
       <Navbar />
-      <div style={{ flex: 1, maxWidth: 700, width: '100%', margin: '0 auto', padding: '20px 16px', display: 'flex', flexDirection: 'column', gap: 0 }}>
 
-        {/* Property bar */}
-        <div style={{ background: '#fff', borderRadius: 16, padding: '14px 18px', marginBottom: 12, boxShadow: '0 2px 12px rgba(1,87,155,0.07)', display: 'flex', alignItems: 'center', gap: 14 }}>
-          <Link to={`/property/${listing.id}`} style={{ color: '#01579B', display: 'flex', alignItems: 'center', gap: 6, textDecoration: 'none', fontSize: 13, fontWeight: 600, flexShrink: 0 }}>
-            <ArrowLeft size={16}/> Back
-          </Link>
-          <div style={{ width: 1, height: 32, background: '#E5E7EB' }} />
-          <div style={{ width: 48, height: 38, borderRadius: 8, overflow: 'hidden', background: '#BAE6FD', flexShrink: 0 }}>
-            {listing.img && <img src={listing.img} alt="" style={{ width:'100%', height:'100%', objectFit:'cover' }} />}
+      <div className="flex-1 mx-auto w-full max-w-2xl px-4 py-5 sm:px-6 flex flex-col gap-3">
+
+        {/* ── Property bar ── */}
+        <div className="rounded-card-xl border border-ethio-border overflow-hidden"
+          style={{ background:'#ffffff', boxShadow:'0 2px 12px rgba(1,87,155,0.07)' }}>
+          <div className="flex items-center gap-3 p-3.5">
+            <Link to={`/property/${listing.id}`}
+              className="flex items-center gap-1.5 rounded-full text-xs font-semibold shrink-0 transition-all"
+              style={{ padding:'7px 12px', background:'#F5FAFF', border:'1.5px solid #D6E8F7', color:'#546E7A', textDecoration:'none' }}
+              onMouseEnter={e=>{e.currentTarget.style.borderColor='rgba(1,87,155,0.3)';e.currentTarget.style.color='#01579B'}}
+              onMouseLeave={e=>{e.currentTarget.style.borderColor='#D6E8F7';e.currentTarget.style.color='#546E7A'}}>
+              <ArrowLeft size={13} /> Back
+            </Link>
+
+            <div style={{ width:1, height:32, background:'#E3F2FD', flexShrink:0 }} />
+
+            {/* Thumbnail */}
+            <div className="rounded-card overflow-hidden shrink-0"
+              style={{ width:52, height:40, background:'#E3F2FD' }}>
+              {listing.img
+                ? <img src={listing.img} alt="" className="w-full h-full object-cover" />
+                : <Building2 size={20} style={{ color:'#B3D9F5', margin:'10px auto 0', display:'block' }} />}
+            </div>
+
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-bold text-ethio-ink leading-tight truncate">{listing.title}</p>
+              <div className="flex items-center gap-3 mt-0.5">
+                <span className="text-sm font-bold" style={{ color:'#01579B' }}>
+                  {formatPrice(Number(listing.price)||0, listing.listing)}
+                </span>
+                {isRent && <span className="text-xs text-ethio-muted">/mo</span>}
+                {listing.beds > 0 && (
+                  <span className="text-xs text-ethio-muted flex items-center gap-1">
+                    <Bed size={11} style={{ color:'#01579B' }} />{listing.beds}
+                  </span>
+                )}
+                {listing.loc && (
+                  <span className="text-xs text-ethio-muted flex items-center gap-1 hidden sm:flex">
+                    <MapPin size={11} style={{ color:'#01579B' }} />
+                    <span className="truncate max-w-[80px]">{listing.loc}</span>
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Type badge */}
+            <span className="badge shrink-0"
+              style={{ background: isRent ? '#01579B' : '#E07A3E', color:'#fff', display:'inline-flex' }}>
+              {isRent ? 'Rent' : 'Sale'}
+            </span>
+
+            {listing.agentPhone && (
+              <a href={`tel:${listing.agentPhone}`}
+                className="flex items-center justify-center rounded-full shrink-0 transition-all hover:scale-105"
+                style={{ width:36, height:36, background:'#DCFCE7', color:'#166534', textDecoration:'none' }}
+                title={`Call ${listing.agent}`}>
+                <Phone size={15} />
+              </a>
+            )}
           </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <p style={{ fontSize: 13, fontWeight: 700, color: '#111827', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{listing.title}</p>
-            <p style={{ fontSize: 12, color: '#01579B', margin: '2px 0 0', fontWeight: 600 }}>
-              {formatPrice(Number(listing.price) || 0, listing.listing)}
-            </p>
-          </div>
-          {listing.agentPhone && (
-            <a href={`tel:${listing.agentPhone}`} style={{ flexShrink: 0, width: 36, height: 36, borderRadius: '50%', background: '#DCFCE7', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#166534', textDecoration: 'none' }} title={`Call ${listing.agent}`}>
-              <Phone size={16}/>
-            </a>
-          )}
         </div>
 
-        {/* Seller info */}
-        <div style={{ background: '#fff', borderRadius: 16, padding: '14px 18px', marginBottom: 12, boxShadow: '0 2px 12px rgba(1,87,155,0.07)', display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{ width: 40, height: 40, borderRadius: '50%', background: '#01579B', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 700, fontSize: 16, flexShrink: 0 }}>
-            {listing.agent?.[0]?.toUpperCase() ?? 'S'}
+        {/* ── Seller info card ── */}
+        <div className="rounded-card-xl border border-ethio-border px-4 py-3.5 flex items-center gap-3"
+          style={{ background:'#ffffff', boxShadow:'0 2px 12px rgba(1,87,155,0.07)' }}>
+          <div className="w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-bold shrink-0 overflow-hidden"
+            style={{ background:'linear-gradient(135deg, #01579B 0%, #29B6F6 100%)', boxShadow:'0 3px 10px -3px rgba(1,87,155,0.4)' }}>
+            {listing.agentAvatar
+              ? <img src={listing.agentAvatar} alt="" className="w-full h-full object-cover" />
+              : listing.agent?.[0]?.toUpperCase() ?? 'S'}
           </div>
           <div>
-            <p style={{ fontSize: 14, fontWeight: 700, color: '#111827', margin: 0 }}>{listing.agent}</p>
-            <p style={{ fontSize: 11, color: '#6B7280', margin: '2px 0 0', fontWeight: 600 }}>
-              Property seller
-            </p>
+            <p className="text-sm font-bold text-ethio-ink">{listing.agent}</p>
+            <p className="text-xs text-ethio-muted">Property seller</p>
           </div>
           {listing.verified && (
-            <span style={{ marginLeft: 'auto', padding: '3px 10px', background: '#DCFCE7', color: '#166534', fontSize: 11, fontWeight: 700, borderRadius: 20 }}>Verified</span>
+            <span className="ml-auto badge badge-verified flex items-center gap-1">
+              <ShieldCheck size={10} /> Verified
+            </span>
           )}
         </div>
 
-        {/* Messages */}
-        <div style={{ flex: 1, background: '#fff', borderRadius: 16, padding: '16px', marginBottom: 12, boxShadow: '0 2px 12px rgba(1,87,155,0.07)', overflowY: 'auto', minHeight: 300, maxHeight: 'calc(100vh - 380px)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {/* ── Messages ── */}
+        <div className="flex-1 rounded-card-xl border border-ethio-border overflow-y-auto flex flex-col gap-2 p-4"
+          style={{
+            background:'#ffffff',
+            boxShadow:'0 2px 12px rgba(1,87,155,0.07)',
+            minHeight:300,
+            maxHeight:'calc(100vh - 420px)',
+          }}>
+
           {messages.length === 0 && (
-            <p style={{ textAlign: 'center', color: '#9CA3AF', fontSize: 13, marginTop: 'auto' }}>
-              No messages yet. Say hello!
-            </p>
+            <div className="flex-1 flex flex-col items-center justify-center gap-3 py-10">
+              <div className="w-14 h-14 rounded-2xl flex items-center justify-center"
+                style={{ background:'#E3F2FD' }}>
+                <MessageCircle size={26} style={{ color:'#01579B' }} />
+              </div>
+              <p className="text-sm font-semibold text-ethio-ink">No messages yet</p>
+              <p className="text-xs text-ethio-muted">Say hello to start the conversation!</p>
+            </div>
           )}
-          {messages.map(msg => {
+
+          {messages.map((msg, idx) => {
             const isMe = String(msg.sender) === String(user.id)
+            const prevMsg = messages[idx - 1]
+            const showDate = !prevMsg || new Date(msg.created_at).toDateString() !== new Date(prevMsg.created_at).toDateString()
+            const senderAvatar = isMe
+              ? (user?.avatarUrl || user?.avatar_url || localStorage.getItem('ethiodelala_avatar'))
+              : (msg.sender_avatar || listing.agentAvatar)
+            const initial = isMe
+              ? (user?.name?.[0]?.toUpperCase() ?? 'U')
+              : (listing.agent?.[0]?.toUpperCase() ?? 'S')
+
             return (
-              <div key={msg.id} style={{ display: 'flex', flexDirection: isMe ? 'row-reverse' : 'row', gap: 8, alignItems: 'flex-end', opacity: msg._sending ? 0.6 : 1 }}>
-                {!isMe && (
-                  <div style={{ width: 28, height: 28, borderRadius: '50%', background: '#01579B', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 12, fontWeight: 700 }}>
-                    {listing.agent?.[0]?.toUpperCase() ?? 'S'}
+              <div key={msg.id}>
+                {/* Date separator */}
+                {showDate && msg.created_at && (
+                  <div className="flex items-center gap-3 my-3">
+                    <div className="flex-1 h-px" style={{ background:'#E3F2FD' }} />
+                    <span className="text-[10px] font-semibold px-2.5 py-1 rounded-full"
+                      style={{ background:'#F0F8FF', color:'#78909C', border:'1px solid #D6E8F7' }}>
+                      {new Date(msg.created_at).toLocaleDateString('en-ET', { weekday:'short', month:'short', day:'numeric' })}
+                    </span>
+                    <div className="flex-1 h-px" style={{ background:'#E3F2FD' }} />
                   </div>
                 )}
-                <div style={{ maxWidth: '72%' }}>
-                  <div style={{ padding: '10px 14px', borderRadius: isMe ? '18px 18px 4px 18px' : '18px 18px 18px 4px', background: isMe ? '#01579B' : '#F0F8FF', color: isMe ? '#fff' : '#111827', fontSize: 14, lineHeight: '1.5' }}>
-                    {msg.content}
+
+                <div className="flex items-end gap-2" style={{
+                  flexDirection: isMe ? 'row-reverse' : 'row',
+                  opacity: msg._sending ? 0.65 : 1,
+                  transition:'opacity 0.2s',
+                }}>
+                  {/* Avatar */}
+                  <div className="w-7 h-7 rounded-full flex items-center justify-center text-white text-[11px] font-bold shrink-0 overflow-hidden"
+                    style={{ background: isMe ? 'linear-gradient(135deg,#29B6F6,#01579B)' : 'linear-gradient(135deg,#01579B,#013d6e)', boxShadow:'0 2px 6px -1px rgba(1,87,155,0.3)' }}>
+                    {senderAvatar
+                      ? <img src={senderAvatar} alt="" className="w-full h-full object-cover" />
+                      : initial}
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 3, justifyContent: isMe ? 'flex-end' : 'flex-start' }}>
-                    <span style={{ fontSize: 10, color: '#9CA3AF' }}>{formatMsgTime(msg.created_at)}</span>
-                    {isMe && <CheckCheck size={12} style={{ color: msg.is_read ? '#22C55E' : '#9CA3AF' }}/>}
+
+                  {/* Bubble */}
+                  <div style={{ maxWidth:'72%' }}>
+                    <div style={{
+                      padding:'10px 14px',
+                      borderRadius: isMe ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
+                      background: isMe
+                        ? 'linear-gradient(145deg, #0d6da5 0%, #01579B 100%)'
+                        : '#F0F8FF',
+                      color: isMe ? '#ffffff' : '#0D1B2A',
+                      fontSize:14, lineHeight:'1.55',
+                      boxShadow: isMe
+                        ? '0 2px 8px -2px rgba(1,87,155,0.35)'
+                        : '0 1px 4px rgba(1,87,155,0.07)',
+                      border: isMe ? 'none' : '1px solid #D6E8F7',
+                      wordBreak:'break-word',
+                    }}>
+                      {msg.content}
+                    </div>
+                    <div className="flex items-center gap-1.5 mt-1"
+                      style={{ justifyContent: isMe ? 'flex-end' : 'flex-start' }}>
+                      <span style={{ fontSize:10, color:'#78909C' }}>{fmtTime(msg.created_at)}</span>
+                      {isMe && (
+                        <CheckCheck size={12} style={{ color: msg.is_read ? '#16A34A' : '#78909C' }} />
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
             )
           })}
-          <div ref={bottomRef}/>
+          <div ref={bottomRef} />
         </div>
 
-        {/* Input */}
-        <div style={{ background: '#fff', borderRadius: 16, padding: '10px 12px', boxShadow: '0 2px 12px rgba(1,87,155,0.07)', display: 'flex', alignItems: 'flex-end', gap: 10 }}>
+        {/* ── Input bar ── */}
+        <div className="rounded-card-xl border border-ethio-border flex items-end gap-3 p-3"
+          style={{ background:'#ffffff', boxShadow:'0 2px 12px rgba(1,87,155,0.07)' }}>
           <textarea
+            ref={inputRef}
             value={input}
-            onChange={e => setInput(e.target.value)}
+            onChange={e=>setInput(e.target.value)}
             onKeyDown={handleKey}
-            placeholder="Type a message…"
+            placeholder="Type a message… (Enter to send)"
             rows={1}
-            style={{ flex: 1, border: 'none', outline: 'none', resize: 'none', fontSize: 14, lineHeight: '1.5', color: '#111827', background: 'transparent', fontFamily: 'inherit', maxHeight: 120, overflowY: 'auto' }}
+            style={{
+              flex:1, border:'none', outline:'none', resize:'none',
+              fontSize:14, lineHeight:'1.55', color:'#0D1B2A',
+              background:'transparent', fontFamily:'inherit',
+              maxHeight:120, overflowY:'auto',
+              padding:'6px 4px',
+            }}
           />
-          <button
-            onClick={send}
-            disabled={!input.trim() || sending}
-            style={{ width: 40, height: 40, borderRadius: '50%', border: 'none', flexShrink: 0, background: input.trim() && !sending ? '#01579B' : '#E5E7EB', color: input.trim() && !sending ? '#fff' : '#9CA3AF', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: input.trim() && !sending ? 'pointer' : 'not-allowed' }}
-            aria-label="Send message"
-          >
-            <Send size={16}/>
+          <button onClick={send} disabled={!input.trim() || sending}
+            className="flex items-center justify-center rounded-full shrink-0 transition-all"
+            style={{
+              width:42, height:42,
+              background: input.trim() && !sending
+                ? 'linear-gradient(145deg, #0d6da5, #01579B)'
+                : '#E3F2FD',
+              color: input.trim() && !sending ? '#fff' : '#B3D9F5',
+              border:'none', cursor: input.trim() && !sending ? 'pointer' : 'not-allowed',
+              boxShadow: input.trim() && !sending
+                ? '0 4px 14px -4px rgba(1,87,155,0.45)'
+                : 'none',
+              transform: input.trim() && !sending ? 'scale(1)' : 'scale(0.95)',
+              transition:'all 0.2s',
+            }}
+            aria-label="Send message">
+            {sending
+              ? <span className="inline-block w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin" />
+              : <Send size={16} />}
           </button>
         </div>
+
       </div>
-      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </div>
   )
 }

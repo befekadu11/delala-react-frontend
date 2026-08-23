@@ -34,9 +34,6 @@ export default function EditProfile() {
   const [name,       setName]          = useState(user?.name       || user?.full_name || '')
   const [email,      setEmail]          = useState(user?.email      || '')
   const [phone,      setPhone]          = useState(user?.phone      || user?.phone_number || '')
-  const [bio,        setBio]            = useState(user?.bio        || '')
-  const [address,    setAddress]        = useState(user?.address    || '')
-  // Prefer the avatarUrl already in context (which normaliseProfile already resolved)
   const [avatarPrev, setAvatarPrev]     = useState(user?.avatarUrl || localStorage.getItem('ethiodelala_avatar') || null)
   const [avatarFile, setAvatarFile]     = useState(null)   // pending File to upload on save
   const [avatarUploading, setAvatarUploading] = useState(false)
@@ -66,10 +63,7 @@ export default function EditProfile() {
     if (!name.trim())  { setError('Full name is required.');    return }
     if (!phone.trim()) { setError('Phone number is required.'); return }
     try {
-      // Start from the already-normalised URL in context (which already tried
-      // profile_picture → avatar_url → localStorage).  Only replace it if
-      // the user picked a brand-new file this session.
-      let hostedAvatarUrl = user?.avatarUrl || localStorage.getItem('ethiodelala_avatar') || null
+      let hostedAvatarUrl = user?.avatarUrl || null
 
       // If the user picked a new avatar file, upload it to ImgBB first
       if (avatarFile) {
@@ -79,7 +73,7 @@ export default function EditProfile() {
         // Update the preview to the now-permanent URL
         setAvatarPrev(hostedAvatarUrl)
         setAvatarFile(null)
-        // Persist locally so it survives a reload even if the backend ignores the field
+        // Persist locally so it survives a reload even if the backend ignores avatar_url
         localStorage.setItem('ethiodelala_avatar', hostedAvatarUrl)
       }
 
@@ -88,8 +82,6 @@ export default function EditProfile() {
         full_name: name.trim(),
         email:     email.trim(),
         phone:     phone.trim(),
-        bio:       bio.trim(),
-        address:   address.trim(),
         avatarUrl: hostedAvatarUrl,
       })
       setSaved(true)
@@ -162,16 +154,6 @@ export default function EditProfile() {
             <label className="mb-2 block text-sm font-semibold text-slate-700">Email</label>
             <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="your@email.com" 
               className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm transition focus:border-sky-500 focus:ring-1 focus:ring-sky-500/20" />
-          </div>
-          <div className="mb-5">
-            <label className="mb-2 block text-sm font-semibold text-slate-700">Address</label>
-            <input type="text" value={address} onChange={e => setAddress(e.target.value)} placeholder="Your address"
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm transition focus:border-sky-500 focus:ring-1 focus:ring-sky-500/20" />
-          </div>
-          <div className="mb-6">
-            <label className="mb-2 block text-sm font-semibold text-slate-700">Bio</label>
-            <textarea value={bio} onChange={e => setBio(e.target.value)} placeholder="A short description about yourself…" rows={3}
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm transition focus:border-sky-500 focus:ring-1 focus:ring-sky-500/20 resize-none" />
           </div>
 
           <div className="flex gap-3">

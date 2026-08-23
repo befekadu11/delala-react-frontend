@@ -544,7 +544,7 @@ export default function AddProperty() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} noValidate className="glass premium-form rounded-[28px] border border-white/80 p-5 shadow-premium sm:p-8">
+        <form onSubmit={handleSubmit} noValidate className="glass rounded-[28px] border border-white/80 p-5 shadow-premium sm:p-8">
           <SectionHead title="Property details" subtitle="Tell buyers what makes this place distinctive" icon={Ruler} />
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>

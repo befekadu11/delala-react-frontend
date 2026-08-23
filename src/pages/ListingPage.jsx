@@ -120,24 +120,31 @@ export default function ListingPage() {
       <Navbar />
       <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
 
+        {/* ── Section header ── */}
         <div className="mb-8 flex items-center justify-between gap-4">
           <div>
-            <p className="mb-2 inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-sky-700">
-              <BarChart3 size={13} /> Create listing
-            </p>
-            <h1 className="text-3xl font-black tracking-tight text-slate-900">Make your property visible</h1>
-            <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-500">Choose a verified property to shape its public presence and unlock the right visibility plan.</p>
+            <div className="section-chip mb-3">
+              <BarChart3 size={11} /> CREATE LISTING
+            </div>
+            <h1 className="text-2xl font-black tracking-tight text-ethio-ink" style={{ letterSpacing:'-0.025em' }}>
+              Make your property visible
+            </h1>
+            <p className="mt-1 max-w-xl text-sm text-ethio-muted">Choose a verified property to shape its public presence and unlock the right visibility plan.</p>
           </div>
           <Link to="/profile"
-            className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:border-sky-200 hover:text-sky-700 transition whitespace-nowrap">
+            className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-all whitespace-nowrap"
+            style={{ background:'#fff', border:'1.5px solid #D6E8F7', color:'#546E7A', boxShadow:'0 1px 4px rgba(1,87,155,0.07)' }}
+            onMouseEnter={e => { e.currentTarget.style.borderColor='rgba(1,87,155,0.3)'; e.currentTarget.style.color='#01579B' }}
+            onMouseLeave={e => { e.currentTarget.style.borderColor='#D6E8F7'; e.currentTarget.style.color='#546E7A' }}>
             Back to profile
           </Link>
         </div>
 
         {/* Rule 6 info */}
-        <div className="mb-6 flex gap-3 rounded-2xl border border-sky-100 bg-gradient-to-br from-sky-50 to-white p-4 text-sm text-slate-700 shadow-soft">
-          <BadgeCheck size={19} className="mt-0.5 shrink-0 text-sky-700" />
-          <p>Only <strong className="text-slate-900">verified properties</strong> can be listed. Pending and rejected properties must complete the verification process first.</p>
+        <div className="mb-6 flex gap-3 rounded-card-xl border border-ethio-primary/15 p-4 text-sm"
+          style={{ background:'linear-gradient(135deg, #E3F2FD 0%, #ffffff 100%)' }}>
+          <BadgeCheck size={18} className="mt-0.5 shrink-0 text-ethio-primary" />
+          <p style={{ color:'#0D1B2A' }}>Only <strong>verified properties</strong> can be listed. Pending and rejected properties must complete verification first.</p>
         </div>
 
         {loading && (
@@ -167,61 +174,79 @@ export default function ListingPage() {
               </div>
             ) : (
               <>
-                <div className="space-y-3 mb-6">
+                <div className="space-y-2.5 mb-6">
                   {properties.map(p => {
-                    const vs        = VS[p.verif_status] || VS.pending
-                    const VIcon     = vs.icon
+                    const vs         = VS[p.verif_status] || VS.pending
+                    const VIcon      = vs.icon
                     const isSelected = selected.has(p.id)
                     const blocked    = !p.selectable
-
                     return (
-                      <div key={p.id}
-                        onClick={() => toggle(p.id)}
-                        className={`premium-panel flex items-center gap-4 p-4 rounded-2xl border-2 transition
-                          ${blocked
-                            ? 'border-ethio-border bg-white/60 cursor-not-allowed opacity-70'
-                            : isSelected
-                              ? 'border-ethio-primary bg-ethio-tint shadow-card cursor-pointer'
-                              : 'border-ethio-border bg-white/90 shadow-soft hover:border-ethio-primary/40 hover:-translate-y-0.5 cursor-pointer'}`}>
+                      <div key={p.id} onClick={() => toggle(p.id)}
+                        className="flex items-center gap-4 transition-all duration-200"
+                        style={{
+                          padding:'14px 16px',
+                          borderRadius:16,
+                          background: isSelected ? '#E3F2FD' : blocked ? '#F8FCFF' : '#ffffff',
+                          border: `1.5px solid ${isSelected ? '#29B6F6' : '#D6E8F7'}`,
+                          boxShadow: isSelected ? '0 4px 16px -6px rgba(41,182,246,0.3)' : '0 1px 4px rgba(1,87,155,0.05)',
+                          cursor: blocked ? 'not-allowed' : 'pointer',
+                          opacity: blocked ? 0.65 : 1,
+                          transform: !blocked && !isSelected ? 'translateY(0)' : 'none',
+                        }}
+                        onMouseEnter={e => { if (!blocked && !isSelected) { e.currentTarget.style.borderColor='rgba(1,87,155,0.3)'; e.currentTarget.style.transform='translateY(-1px)' } }}
+                        onMouseLeave={e => { if (!blocked && !isSelected) { e.currentTarget.style.borderColor='#D6E8F7'; e.currentTarget.style.transform='translateY(0)' } }}>
 
                         {/* Thumbnail */}
-                        <div className="w-14 h-12 rounded-xl bg-gradient-to-br from-sky-100 to-white overflow-hidden shrink-0 flex items-center justify-center text-ethio-primary">
-                          {p.img ? <img src={p.img} alt="" className="w-full h-full object-cover" /> : <Building2 size={21} />}
+                        <div className="rounded-card overflow-hidden shrink-0 flex items-center justify-center"
+                          style={{ width:52, height:44, background:'#E3F2FD' }}>
+                          {p.img
+                            ? <img src={p.img} alt="" className="w-full h-full object-cover" />
+                            : <Building2 size={18} style={{ color:'#B3D9F5' }} />}
                         </div>
 
                         {/* Info */}
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-bold text-ethio-ink truncate">{propertyLabel(p)}</p>
-                          <div className="flex items-center gap-2 mt-1 flex-wrap">
-                            {p.loc && <span className="inline-flex items-center gap-1 text-[10px] font-medium text-ethio-muted"><MapPin size={10} /> {p.loc}</span>}
-                            <span style={{ display:'inline-flex', alignItems:'center', gap:3, padding:'2px 8px', borderRadius:20, fontSize:10, fontWeight:700, background:vs.bg, color:vs.color }}>
-                              <VIcon size={10} /> {vs.label}
+                          <p className="text-sm font-bold text-ethio-ink truncate mb-1">{propertyLabel(p)}</p>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {p.loc && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-ethio-muted">
+                                <MapPin size={9} /> {p.loc}
+                              </span>
+                            )}
+                            <span className="badge" style={{ background:vs.bg, color:vs.color, fontSize:10, display:'inline-flex', alignItems:'center', gap:3 }}>
+                              <VIcon size={9} /> {vs.label}
                             </span>
                             {p.listing_id && (
-                              <span style={{ padding:'2px 8px', borderRadius:20, fontSize:10, fontWeight:700, background:'#DBEAFE', color:'#1D4ED8' }}>
+                              <span className="badge" style={{ background:'#DBEAFE', color:'#1D4ED8', fontSize:10 }}>
                                 Already listed
                               </span>
                             )}
-                            {p.verif_status === 'rejected' && p.verif_remarks && (
-                              <span className="text-[10px] text-red-600 truncate max-w-[200px]">{p.verif_remarks}</span>
+                            {p.verif_status==='rejected' && p.verif_remarks && (
+                              <span className="text-[10px] text-red-600 truncate max-w-[180px]">{p.verif_remarks}</span>
                             )}
                           </div>
                         </div>
 
-                        {/* Actions */}
-                        <div className="flex items-center gap-2 shrink-0">
+                        {/* Selector */}
+                        <div className="shrink-0">
                           {blocked ? (
-                            <Link to={`/add-property?edit=${p.id}`}
-                              onClick={e => e.stopPropagation()}
-                              className="w-8 h-8 rounded-lg border border-ethio-border flex items-center justify-center text-ethio-muted hover:text-ethio-primary hover:border-ethio-primary transition"
+                            <Link to={`/add-property?edit=${p.id}`} onClick={e=>e.stopPropagation()}
+                              className="w-8 h-8 rounded-xl flex items-center justify-center transition-all"
+                              style={{ background:'#F5FAFF', border:'1px solid #D6E8F7', color:'#546E7A' }}
+                              onMouseEnter={e=>{e.currentTarget.style.color='#01579B';e.currentTarget.style.borderColor='rgba(1,87,155,0.3)'}}
+                              onMouseLeave={e=>{e.currentTarget.style.color='#546E7A';e.currentTarget.style.borderColor='#D6E8F7'}}
                               title="Edit property">
-                              <Pencil size={14} />
+                              <Pencil size={13} />
                             </Link>
                           ) : (
-                            <div className={`w-5 h-5 rounded border-2 flex items-center justify-center transition ${isSelected ? 'bg-ethio-primary border-ethio-primary' : 'border-ethio-border bg-white'}`}>
+                            <div className="w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all"
+                              style={{
+                                borderColor: isSelected ? '#01579B' : '#D6E8F7',
+                                background:  isSelected ? '#01579B' : '#ffffff',
+                              }}>
                               {isSelected && (
                                 <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
-                                  <path d="M1 4l3 3 5-6" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                                  <path d="M1 4l3 3 5-6" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
                                 </svg>
                               )}
                             </div>
@@ -233,21 +258,30 @@ export default function ListingPage() {
                 </div>
 
                 {selectable.length === 0 && (
-                  <div className="p-4 bg-gradient-to-br from-amber-50 to-white border border-amber-200 rounded-2xl text-sm text-amber-800 mb-6 shadow-soft">
-                    None of your properties are eligible for listing yet. Properties must be <strong>verified</strong> by our team before they can be listed.
-                    <Link to="/add-property" className="block mt-2 font-semibold underline">Add a new property →</Link>
+                  <div className="mb-6 flex gap-3 rounded-card-xl border p-4 text-sm"
+                    style={{ background:'#FFFBEB', borderColor:'#FDE68A', color:'#92400E' }}>
+                    <Lock size={16} style={{ flexShrink:0, marginTop:2 }} />
+                    <div>
+                      None of your properties are eligible yet. Properties must be <strong>verified</strong> before listing.
+                      <Link to="/add-property" className="block mt-1.5 font-bold" style={{ color:'#92400E', textDecoration:'underline' }}>
+                        Add a new property →
+                      </Link>
+                    </div>
                   </div>
                 )}
 
-                <div className="flex items-center justify-between text-sm text-ethio-muted mb-4">
-                  <span>{selCount} of {selectable.length} eligible selected</span>
+                <div className="flex items-center justify-between text-xs text-ethio-muted mb-4">
+                  <span className="font-medium">{selCount} of {selectable.length} eligible propert{selectable.length===1?'y':'ies'} selected</span>
                 </div>
 
-                <button
-                  onClick={handleContinue}
-                  disabled={selCount === 0}
-                  className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#01579B] to-[#0d8bd9] px-4 py-3.5 text-base font-bold text-white shadow-lg shadow-sky-500/20 transition hover:translate-y-[-1px] disabled:cursor-not-allowed disabled:opacity-70">
-                  Continue to listing plan <ArrowRight size={16} />
+                <button onClick={handleContinue} disabled={selCount===0}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-full text-sm font-bold text-white transition-all duration-200 hover:-translate-y-px disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+                  style={{
+                    padding:'14px',
+                    background:'linear-gradient(145deg, #0d6da5 0%, #01579B 100%)',
+                    boxShadow:'0 4px 18px -4px rgba(1,87,155,0.5), inset 0 1px 0 rgba(255,255,255,0.15)',
+                  }}>
+                  Continue to listing plan <ArrowRight size={15} />
                 </button>
               </>
             )}

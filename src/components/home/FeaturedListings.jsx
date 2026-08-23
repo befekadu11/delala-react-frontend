@@ -61,71 +61,94 @@ function ListingCard({ p, showBadge, savedIds, savingId, onSave }) {
   const isSaving = savingId === p.id
 
   return (
-    <article className="property-card min-w-[320px] sm:min-w-[360px] rounded-2xl overflow-hidden card-3d glow-ring flex-shrink-0">
+    <article className="property-card flex-shrink-0"
+      style={{ minWidth:320, width:340 }}>
       <Link to={`/property/${p.id}`} className="block">
-        <div className="property-card-image relative h-56 img-zoom overflow-hidden">
+        <div className="relative overflow-hidden" style={{ height:220, background:'#E3F2FD' }}>
           {p.img
-            ? <img src={p.img} className="w-full h-full object-cover" alt={p.title} loading="lazy" />
+            ? <img src={p.img} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" alt={p.title} loading="lazy" />
             : <div className="w-full h-full bg-ethio-tint flex items-center justify-center text-ethio-muted text-sm">No photo</div>}
 
+          {/* Gradient overlay */}
+          <div className="absolute inset-0 pointer-events-none"
+            style={{ background:'linear-gradient(to top, rgba(13,27,42,0.25) 0%, transparent 60%)' }} />
+
+          {/* Plan badge */}
           {showBadge && PLAN_BADGE[p.plan] && (
-            <div className="absolute top-3 left-14 flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold"
-              style={{ background: PLAN_BADGE[p.plan].bg, color: PLAN_BADGE[p.plan].text }}>
+            <div className="absolute top-3 left-14 flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold"
+              style={{ background: PLAN_BADGE[p.plan].bg, color: PLAN_BADGE[p.plan].text, boxShadow:'0 2px 8px rgba(0,0,0,0.15)' }}>
               {PLAN_BADGE[p.plan].icon} {PLAN_BADGE[p.plan].label}
             </div>
           )}
 
-          <div className="absolute top-3 left-3 flex items-center gap-1.5">
-            <span className={`px-2.5 py-1 text-white text-[11px] font-bold rounded-md ${
-              p.listing === 'rent' ? 'bg-ethio-primary' : 'bg-ethio-for-sale'
-            }`}>
-              {p.listing === 'rent' ? 'FOR RENT' : 'FOR SALE'}
+          {/* Listing type badge */}
+          <div className="absolute top-3 left-3">
+            <span className="badge" style={{
+              background: p.listing === 'rent' ? '#01579B' : '#E07A3E',
+              color:'#fff',
+              boxShadow: p.listing === 'rent' ? '0 2px 8px rgba(1,87,155,0.4)' : '0 2px 8px rgba(224,122,62,0.4)',
+            }}>
+              {p.listing === 'rent' ? 'For Rent' : 'For Sale'}
             </span>
           </div>
 
+          {/* Verified badge */}
           {p.verified && (
-            <div className="absolute top-3 right-3 verified-badge p-1.5 rounded-md pulse-ring">
-              <Check size={14} className="text-white" />
+            <div className="absolute top-3 right-11 verified-badge p-1.5 rounded-xl">
+              <Check size={12} className="text-white" />
             </div>
           )}
 
+          {/* Heart button */}
           <button
-            className={`absolute bottom-3 right-3 w-9 h-9 bg-white/95 backdrop-blur rounded-full flex items-center justify-center transition ${
-              isSaved ? 'text-red-500' : 'text-ethio-muted hover:text-red-400'
-            } ${isSaving ? 'opacity-50 cursor-not-allowed' : ''}`}
+            style={{
+              position:'absolute', bottom:12, right:12,
+              width:36, height:36, borderRadius:'50%',
+              background:'rgba(255,255,255,0.94)',
+              border:'none', cursor: isSaving ? 'not-allowed' : 'pointer',
+              display:'flex', alignItems:'center', justifyContent:'center',
+              boxShadow:'0 2px 8px rgba(0,0,0,0.15)',
+              opacity: isSaving ? 0.5 : 1,
+              transition:'transform 0.15s, opacity 0.15s',
+              backdropFilter:'none', WebkitBackdropFilter:'none',
+              zIndex:5,
+            }}
+            onMouseEnter={e => { if (!isSaving) e.currentTarget.style.transform='scale(1.1)' }}
+            onMouseLeave={e => e.currentTarget.style.transform='scale(1)'}
             aria-label={isSaved ? 'Remove from favorites' : 'Save property'}
             onClick={e => onSave(e, p.id)}
-            disabled={isSaving}
-          >
-            <Heart size={16} fill={isSaved ? 'currentColor' : 'none'} />
+            disabled={isSaving}>
+            <Heart size={15} fill={isSaved ? '#EF4444' : 'none'} stroke={isSaved ? '#EF4444' : '#94A3B8'} strokeWidth={2} />
           </button>
         </div>
       </Link>
 
-      <div className="property-card-body p-5">
+      <div className="property-card-body">
         <Link to={`/property/${p.id}`}>
-          <h3 className="font-display font-bold text-ethio-ink text-lg leading-snug mb-1.5 hover:text-ethio-primary transition line-clamp-1">
+          <h3 className="font-display font-bold text-ethio-ink text-base leading-snug mb-1.5 hover:text-ethio-primary transition line-clamp-2"
+            style={{ letterSpacing:'-0.01em' }}>
             {p.title}
           </h3>
         </Link>
         <div className="flex items-center gap-1 text-xs text-ethio-muted mb-3">
-          <MapPin size={12} />
-          <span className="capitalize">{p.loc?.replace(/-/g, ' ') || 'Ethiopia'}</span>
+          <MapPin size={12} style={{ color:'#01579B', flexShrink:0 }} />
+          <span className="capitalize truncate">{p.loc?.replace(/-/g, ' ') || 'Ethiopia'}</span>
         </div>
-        <div className="flex items-center gap-4 text-xs text-ethio-muted pb-3 mb-3 border-b border-ethio-border">
-          {p.beds > 0  && <span className="flex items-center gap-1.5"><Bed  size={14} className="text-ethio-primary" /> {p.beds} Beds</span>}
-          {p.baths > 0 && <span className="flex items-center gap-1.5"><Bath size={14} className="text-ethio-primary" /> {p.baths} Baths</span>}
-          {p.area > 0  && <span className="flex items-center gap-1.5"><Ruler size={14} className="text-ethio-primary" /> {p.area} m²</span>}
+        <div className="flex items-center gap-3 text-xs text-ethio-muted pb-3 mb-3"
+          style={{ borderBottom:'1px solid #E3F2FD' }}>
+          {p.beds > 0  && <span className="flex items-center gap-1"><Bed  size={13} style={{ color:'#01579B' }} /> {p.beds} Beds</span>}
+          {p.baths > 0 && <span className="flex items-center gap-1"><Bath size={13} style={{ color:'#01579B' }} /> {p.baths} Baths</span>}
+          {p.area > 0  && <span className="flex items-center gap-1"><Ruler size={13} style={{ color:'#01579B' }} /> {p.area} m²</span>}
         </div>
-        <div className="flex items-center justify-between">
+        <div className="flex items-end justify-between">
           <div>
-            <div className="font-display font-bold text-ethio-primary text-xl">{formatPrice(p.price, p.listing)}</div>
-            <div className="text-[10px] text-ethio-muted">{p.listing === 'rent' ? 'negotiable' : 'title deed ready'}</div>
+            <div className="font-display font-bold text-ethio-primary text-xl leading-none">{formatPrice(p.price, p.listing)}</div>
+            <div className="text-[10px] text-ethio-muted mt-0.5">{p.listing === 'rent' ? 'per month · negotiable' : 'title deed ready'}</div>
           </div>
           {p.agent && (
             <div className="text-right">
-              <div className="text-[11px] font-semibold text-ethio-ink">{p.agent}</div>
-              <div className="text-ethio-accent text-[10px]">★★★★★</div>
+              <div className="text-[11px] font-semibold text-ethio-ink truncate max-w-[100px]">{p.agent}</div>
+              <div className="text-[10px] mt-0.5" style={{ color:'#29B6F6' }}>★★★★★</div>
             </div>
           )}
         </div>
@@ -264,30 +287,31 @@ export default function FeaturedListings() {
   return (
     <section id="properties" className="py-16 lg:py-20 bg-white">
       <div className="max-w-7xl mx-auto px-4 lg:px-6">
-
         {/* ── Section header ── */}
-        <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-8">
+        <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-8 reveal">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-ethio-tint text-ethio-primary text-xs font-bold rounded-full mb-3 border border-ethio-primary/10">
-              <Sparkles size={12} /> FEATURED PROPERTIES
+            <div className="section-chip mb-3">
+              <Sparkles size={11} /> FEATURED PROPERTIES
             </div>
-            <h2 className="font-display font-bold text-3xl lg:text-4xl text-ethio-ink">
+            <h2 className="font-display font-bold text-3xl lg:text-4xl text-ethio-ink" style={{ letterSpacing:'-0.025em' }}>
               Hand-picked premium{' '}
               <span className="gradient-text-primary">listings</span>
             </h2>
-            <p className="text-ethio-muted mt-2 max-w-xl">
-              Verified properties and sellers,transparent pricing — all in one place.
+            <p className="text-ethio-muted mt-2 max-w-xl text-sm">
+              Verified properties and sellers, transparent pricing — all in one place.
             </p>
           </div>
           <div className="flex items-center gap-2 self-start md:self-end">
             <button onClick={() => slide('left')}
-              className="w-10 h-10 rounded-full border border-ethio-border hover:border-ethio-primary hover:text-ethio-primary flex items-center justify-center transition"
-              aria-label="Scroll left"><ChevronLeft size={16} /></button>
+              className="flex items-center justify-center rounded-full border transition-all duration-200 hover:border-ethio-primary hover:text-ethio-primary"
+              style={{ width:36, height:36, borderColor:'#D6E8F7', color:'#546E7A', background:'#fff' }}
+              aria-label="Scroll left"><ChevronLeft size={15} /></button>
             <button onClick={() => slide('right')}
-              className="w-10 h-10 rounded-full border border-ethio-border hover:border-ethio-primary hover:text-ethio-primary flex items-center justify-center transition"
-              aria-label="Scroll right"><ChevronRight size={16} /></button>
-            <Link to="/properties" className="ml-2 text-sm font-semibold text-ethio-primary flex items-center gap-1.5 hover:gap-2.5 transition-all">
-              View all <ArrowRight size={16} />
+              className="flex items-center justify-center rounded-full border transition-all duration-200 hover:border-ethio-primary hover:text-ethio-primary"
+              style={{ width:36, height:36, borderColor:'#D6E8F7', color:'#546E7A', background:'#fff' }}
+              aria-label="Scroll right"><ChevronRight size={15} /></button>
+            <Link to="/properties" className="ml-2 text-sm font-semibold text-ethio-primary flex items-center gap-1.5 hover:gap-2.5 transition-all duration-200">
+              View all <ArrowRight size={15} />
             </Link>
           </div>
         </div>
@@ -300,11 +324,18 @@ export default function FeaturedListings() {
             { key: 'sale', label: 'For Sale'        },
           ].map(tab => (
             <button key={tab.key} type="button" onClick={() => setActiveTab(tab.key)}
-              className={`px-5 py-2.5 text-sm font-semibold rounded-xl transition ${
-                activeTab === tab.key
-                  ? 'bg-ethio-primary text-white shadow-soft'
-                  : 'bg-white border border-ethio-border text-ethio-muted hover:border-ethio-primary hover:text-ethio-primary'
-              }`}>
+              className="px-4 py-2 text-sm font-semibold rounded-full transition-all duration-200"
+              style={activeTab === tab.key ? {
+                background:'linear-gradient(145deg, #0d6da5 0%, #01579B 100%)',
+                color:'#fff',
+                boxShadow:'0 4px 12px -4px rgba(1,87,155,0.45)',
+              } : {
+                background:'#fff',
+                color:'#546E7A',
+                border:'1.5px solid #D6E8F7',
+              }}
+              onMouseEnter={e => { if (activeTab !== tab.key) { e.currentTarget.style.borderColor='rgba(1,87,155,0.3)'; e.currentTarget.style.color='#01579B' } }}
+              onMouseLeave={e => { if (activeTab !== tab.key) { e.currentTarget.style.borderColor='#D6E8F7'; e.currentTarget.style.color='#546E7A' } }}>
               {tab.label}
             </button>
           ))}

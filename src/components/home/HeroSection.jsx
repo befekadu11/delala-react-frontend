@@ -69,7 +69,7 @@ export default function HeroSection() {
               </span>
             </h1>
             <p className="text-lg lg:text-xl text-white/70 max-w-xl mb-8 leading-relaxed">
-              Find, rent, or buy <span className="text-white font-medium">verified properties</span> — with sellers you can actually trust. ID-checked users, online payments, multilingual support.
+              Find, rent, or buy <span className="text-white font-medium">verified properties</span> — with brokers you can actually trust. ID-checked agents, escrow-ready payments, multilingual support.
             </p>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
               <div className="flex items-center gap-2"><ShieldCheck size={16} className="text-ethio-accent" /><span className="text-white/80">100% Verified listings</span></div>

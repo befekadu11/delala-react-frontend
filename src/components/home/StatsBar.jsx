@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import { Building2, MapPin, UserCheck, Star } from 'lucide-react'
 
 const STATS = [
-  { target: 12000, suffix: '+', label: 'Verified Listings' },
-  { target: 11,     suffix: '',  label: 'Sub Cities' },
-  { target: 2400,  suffix: '+', label: 'ID-Checked sellers' },
-  { target: 98,    suffix: '%', label: 'Satisfaction Rate' },
+  { target: 12000, suffix: '+', label: 'Verified Listings',    icon: Building2 },
+  { target: 11,    suffix: '',  label: 'Sub-Cities Covered',   icon: MapPin },
+  { target: 2400,  suffix: '+', label: 'ID-Checked Sellers',   icon: UserCheck },
+  { target: 98,    suffix: '%', label: 'Satisfaction Rate',    icon: Star },
 ]
 
 function Counter({ target }) {
@@ -18,7 +19,7 @@ function Counter({ target }) {
     const io = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting && !started.current) {
         started.current = true
-        const dur = 1800
+        const dur = 1600
         const start = performance.now()
         const tick = (now) => {
           const p = Math.min((now - start) / dur, 1)
@@ -34,27 +35,47 @@ function Counter({ target }) {
     return () => io.disconnect()
   }, [target])
 
-  return <span ref={ref} className="counter stat-num">{val.toLocaleString()}</span>
+  return <span ref={ref} className="stat-num">{val.toLocaleString()}</span>
 }
 
 export default function StatsBar() {
   return (
-    <section className="py-12 bg-ethio-primary relative overflow-hidden">
-      <div
-        className="absolute inset-0 opacity-20"
-        style={{ backgroundImage: 'radial-gradient(circle at 0% 50%, rgba(255,255,255,0.2) 0%, transparent 50%), radial-gradient(circle at 100% 50%, rgba(224,122,62,0.3) 0%, transparent 50%)' }}
-      />
+    <section className="py-14 relative overflow-hidden"
+      style={{ background:'linear-gradient(135deg, #0a1628 0%, #01579B 60%, #013d6e 100%)' }}>
+      {/* Radial overlays */}
+      <div className="absolute inset-0 pointer-events-none"
+        style={{ background:'radial-gradient(circle at 0% 50%, rgba(255,255,255,0.06) 0%, transparent 50%), radial-gradient(circle at 100% 50%, rgba(41,182,246,0.18) 0%, transparent 50%)' }} />
+
       <div className="max-w-7xl mx-auto px-4 lg:px-6 relative">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center text-white">
-          {STATS.map((s) => (
-            <div key={s.label} className="reveal">
-              <div className="font-display font-bold text-4xl lg:text-5xl">
-                <Counter target={s.target} />
-                <span className="text-ethio-accent">{s.suffix}</span>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-6 lg:gap-8">
+          {STATS.map((s, i) => {
+            const Icon = s.icon
+            return (
+              <div key={s.label} className="reveal text-center" style={{ transitionDelay:`${i * 0.1}s` }}>
+                {/* Icon circle */}
+                <div className="mx-auto mb-3 flex items-center justify-center rounded-2xl"
+                  style={{
+                    width:48, height:48,
+                    background:'rgba(255,255,255,0.1)',
+                    border:'1px solid rgba(255,255,255,0.15)',
+                    boxShadow:'inset 0 1px 0 rgba(255,255,255,0.12)',
+                  }}>
+                  <Icon size={20} style={{ color:'#54C5F8' }} />
+                </div>
+
+                {/* Number */}
+                <div className="font-display font-black text-4xl lg:text-5xl text-white leading-none mb-1">
+                  <Counter target={s.target} />
+                  <span style={{ color:'#54C5F8' }}>{s.suffix}</span>
+                </div>
+
+                {/* Label */}
+                <div className="text-xs font-medium mt-1.5" style={{ color:'rgba(255,255,255,0.65)' }}>
+                  {s.label}
+                </div>
               </div>
-              <div className="text-sm text-white/80 mt-1">{s.label}</div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       </div>
     </section>

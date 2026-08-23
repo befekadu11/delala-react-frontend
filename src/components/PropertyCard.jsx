@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Heart } from 'lucide-react'
+import { Heart, MapPin, Bed, Bath, Ruler } from 'lucide-react'
 import { formatPrice } from '../data/properties.js'
 import { propertyLabel } from '../utils/propertyLabel.js'
 import { addFavorite, removeFavorite } from '../services/propertyService.js'
@@ -9,19 +9,14 @@ import { useAuth } from '../context/AuthContext.jsx'
 /**
  * Reusable property card.
  *
- * Every card shows a heart button — no need to pass showHeart/showSave.
- * Pass isSaved + favId when the parent already knows the favorites state
- * (e.g. Properties page, UserProfile favorites tab) so the heart renders
- * correctly on first paint without an extra round-trip.
- *
  * Props:
  *   property       — normalised listing object
  *   isSaved        — initial saved state (optional, default false)
  *   favId          — favorite record id needed to DELETE (optional)
- *   onSaveToggle   — callback(listingId, nowSaved) called after toggling
+ *   onSaveToggle   — callback(listingId, nowSaved, newFavId?) called after toggling
  *   className      — extra CSS classes on the root <Link>
  *
- * Deprecated (ignored, kept for call-site compatibility):
+ * Deprecated (ignored, kept for call-site compat):
  *   showHeart, showSave
  */
 export default function PropertyCard({
@@ -40,6 +35,7 @@ export default function PropertyCard({
   const [saved,      setSaved]      = useState(isSaved)
   const [localFavId, setLocalFavId] = useState(favId)
   const [loading,    setLoading]    = useState(false)
+  const [errFlash,   setErrFlash]   = useState(false)
 
   const handleFavorite = async (e) => {
     e.preventDefault()
@@ -47,73 +43,138 @@ export default function PropertyCard({
     if (!isAuthenticated) { navigate('/login'); return }
     if (loading) return
     setLoading(true)
+
+    // Optimistic update
+    const wasSaved  = saved
+    const prevFavId = localFavId
+    setSaved(!wasSaved)
+    if (wasSaved) setLocalFavId(null)
+
     try {
-      if (saved && localFavId) {
-        await removeFavorite(localFavId)
-        setSaved(false)
-        setLocalFavId(null)
+      if (wasSaved && prevFavId) {
+        await removeFavorite(prevFavId)
         onSaveToggle?.(property.id, false)
       } else {
         const fav = await addFavorite({ property_listing: property.id })
-        setSaved(true)
         setLocalFavId(fav.id)
-        onSaveToggle?.(property.id, true)
+        onSaveToggle?.(property.id, true, fav.id)
       }
     } catch (err) {
-      // Surface the error so it's visible during debugging
+      // Roll back
+      setSaved(wasSaved)
+      setLocalFavId(prevFavId)
+      setErrFlash(true)
+      setTimeout(() => setErrFlash(false), 2000)
       console.error('[PropertyCard] favorite toggle failed:', err?.response?.data ?? err?.message ?? err)
     } finally {
       setLoading(false)
     }
   }
 
+  const heartColor = errFlash ? '#F59E0B' : saved ? '#EF4444' : '#94A3B8'
+  const heartFill  = saved && !errFlash ? heartColor : 'none'
+
+  const isRent = property.listing === 'rent'
+
   return (
     <Link
       to={`/property/${property.id}`}
-      className={`property-card block rounded-2xl overflow-hidden group ${className}`}
-      aria-label={propertyLabel(property)}
-    >
+      className={`property-card block group ${className}`}
+      style={{ position:'relative' }}
+      aria-label={propertyLabel(property)}>
+
       {/* Image */}
-      <div className="property-card-image relative aspect-[4/3] bg-ethio-tint overflow-hidden">
+      <div className="property-card-image" style={{ height:216 }}>
         {property.img ? (
           <img
             src={property.img}
             alt={propertyLabel(property)}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            className="w-full h-full object-cover"
             loading="lazy"
+            style={{ pointerEvents:'none' }}
           />
         ) : (
-          <div className="w-full h-full bg-ethio-tint flex items-center justify-center text-ethio-muted text-xs">
+          <div className="w-full h-full bg-ethio-tint flex items-center justify-center text-ethio-muted text-sm"
+            style={{ pointerEvents:'none' }}>
             No photo
           </div>
         )}
 
-        {/* Favorite / heart button — always visible */}
+        {/* Gradient overlay */}
+        <div className="absolute inset-0 pointer-events-none"
+          style={{ background:'linear-gradient(to top, rgba(13,27,42,0.2) 0%, transparent 60%)' }} />
+
+        {/* Listing type badge */}
+        <div className="absolute top-3 left-3">
+          <span className="badge"
+            style={{
+              background: isRent ? '#01579B' : '#E07A3E',
+              color:'#fff',
+              boxShadow: isRent
+                ? '0 2px 8px -2px rgba(1,87,155,0.5)'
+                : '0 2px 8px -2px rgba(224,122,62,0.5)',
+            }}>
+            {isRent ? 'For Rent' : 'For Sale'}
+          </span>
+        </div>
+
+        {/* Heart button */}
         <button
+          type="button"
           onClick={handleFavorite}
           disabled={loading}
-          className={`absolute top-2 right-2 w-8 h-8 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center transition shadow-sm
-            ${loading ? 'opacity-50 cursor-not-allowed' : 'hover:scale-110'}
-            ${saved ? 'text-red-500' : 'text-slate-400 hover:text-red-400'}`}
           aria-label={saved ? 'Remove from favorites' : 'Add to favorites'}
-        >
-          <Heart size={15} fill={saved ? 'currentColor' : 'none'} strokeWidth={2} />
+          style={{
+            position:'absolute', top:12, right:12, zIndex:10,
+            width:34, height:34, borderRadius:'50%',
+            backgroundColor:'rgba(255,255,255,0.92)',
+            border:'none', cursor: loading ? 'not-allowed' : 'pointer',
+            display:'flex', alignItems:'center', justifyContent:'center',
+            boxShadow:'0 2px 8px rgba(0,0,0,0.14)',
+            opacity: loading ? 0.5 : 1,
+            transform: errFlash ? 'scale(1.15)' : 'scale(1)',
+            transition:'transform 0.15s, opacity 0.15s',
+            backdropFilter:'none', WebkitBackdropFilter:'none',
+          }}
+          onMouseEnter={e => { if (!loading) e.currentTarget.style.transform='scale(1.1)' }}
+          onMouseLeave={e => { if (!errFlash) e.currentTarget.style.transform='scale(1)' }}>
+          <Heart size={15} fill={heartFill} stroke={heartColor} strokeWidth={2.5} />
         </button>
       </div>
 
       {/* Info */}
-      <div className="property-card-body p-4">
-        <p className={`text-xs font-semibold mb-1 ${
-          property.listing === 'sale' ? 'text-ethio-for-sale' : 'text-ethio-primary'
-        }`}>
-          {property.listing === 'sale' ? 'For sale' : 'For rent'}
-        </p>
-        <p className="text-sm font-semibold text-ethio-ink leading-snug line-clamp-1">
+      <div className="property-card-body">
+        <p className="text-sm font-bold text-ethio-ink leading-snug line-clamp-2 mb-2"
+          style={{ letterSpacing:'-0.01em' }}>
           {propertyLabel(property)}
         </p>
-        <p className="text-xs text-ethio-muted mt-0.5">
-          {formatPrice(property.price, property.listing)}
-        </p>
+
+        {/* Location if available */}
+        {property.loc && (
+          <div className="flex items-center gap-1 text-xs text-ethio-muted mb-2">
+            <MapPin size={11} style={{ color:'#01579B', flexShrink:0 }} />
+            <span className="truncate capitalize">{property.loc}</span>
+          </div>
+        )}
+
+        {/* Metadata pills */}
+        {(property.beds > 0 || property.baths > 0 || property.area > 0) && (
+          <div className="flex items-center gap-2.5 text-xs text-ethio-muted mb-3 flex-wrap">
+            {property.beds  > 0 && <span className="flex items-center gap-1"><Bed  size={11} style={{ color:'#01579B' }} />{property.beds} Beds</span>}
+            {property.baths > 0 && <span className="flex items-center gap-1"><Bath size={11} style={{ color:'#01579B' }} />{property.baths} Baths</span>}
+            {property.area  > 0 && <span className="flex items-center gap-1"><Ruler size={11} style={{ color:'#01579B' }} />{property.area} m²</span>}
+          </div>
+        )}
+
+        {/* Price */}
+        <div className="flex items-baseline gap-1.5">
+          <span className="font-display font-bold text-ethio-primary text-lg leading-none">
+            {formatPrice(property.price, property.listing)}
+          </span>
+          {isRent && (
+            <span className="text-[10px] text-ethio-muted font-medium">/month</span>
+          )}
+        </div>
       </div>
     </Link>
   )

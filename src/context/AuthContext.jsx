@@ -7,26 +7,19 @@ export function AuthProvider({ children }) {
   const [user,    setUser]    = useState(null)
   const [loading, setLoading] = useState(true)
 
-  // ── Normalise a raw backend profile response into a consistent shape ─────────
-  // Accepts both field name variants the backend may return:
-  //   profile_picture  (USER_PROFILE model column)
-  //   avatar_url       (legacy / serializer alias)
-  const normaliseProfile = useCallback((data) => ({
-    ...data,
-    name:      data.full_name || data.name || '',
-    phone:     data.phone_number || data.phone || '',
-    avatarUrl: data.profile_picture || data.avatar_url || data.avatarUrl
-               || localStorage.getItem('ethiodelala_avatar') || null,
-  }), [])
-
   // ── Fetch /api/accounts/profile/ and store result in state ─────────────────
   const fetchProfile = useCallback(async () => {
     const { data } = await api.get('/api/accounts/profile/')
-    const normalised = normaliseProfile(data)
+    const normalised = {
+      ...data,
+      name:      data.full_name || data.name || '',
+      phone:     data.phone_number || data.phone || '',
+      avatarUrl: data.avatar_url || data.avatarUrl || localStorage.getItem('ethiodelala_avatar') || null,
+    }
     setUser(normalised)
     localStorage.setItem('ethiodelala_user', JSON.stringify(normalised))
     return normalised
-  }, [normaliseProfile])
+  }, [])
 
   // ── Restore session on mount ────────────────────────────────────────────────
   useEffect(() => {
@@ -102,36 +95,28 @@ export function AuthProvider({ children }) {
       if (profileData.email        !== undefined) body.email        = profileData.email
       if (profileData.phone        !== undefined) body.phone_number = profileData.phone
       if (profileData.phone_number !== undefined) body.phone_number = profileData.phone_number
-      if (profileData.bio          !== undefined) body.bio          = profileData.bio
-      if (profileData.address      !== undefined) body.address      = profileData.address
-      if (profileData.avatarUrl !== undefined) {
-        // Send under both names so the backend accepts whichever field it exposes.
-        // The backend dev should expose ONE of these — see backend notes.
-        body.profile_picture = profileData.avatarUrl
-        body.avatar_url      = profileData.avatarUrl
-      }
+      if (profileData.avatarUrl    !== undefined) body.avatar_url   = profileData.avatarUrl
+      if (profileData.avatar_url   !== undefined) body.avatar_url   = profileData.avatar_url
 
       const { data } = await api.patch('/api/accounts/profile/', body)
-
-      // Re-use normaliseProfile so avatarUrl is never lost after save,
-      // regardless of which field name the backend echoes back.
-      // Also keep the locally cached URL as fallback if the backend doesn't
-      // echo the picture URL back in the PATCH response.
-      const updated = normaliseProfile({
+      const updated = {
         ...data,
-        // If the backend didn't echo back the picture, fall through to the
-        // value we just sent so the UI stays consistent until next fetchProfile.
-        profile_picture: data.profile_picture || data.avatar_url || profileData.avatarUrl,
-      })
+        name:      data.full_name || data.name || profileData.name || '',
+        phone:     data.phone_number || data.phone || profileData.phone || '',
+        avatarUrl: data.avatar_url || data.avatarUrl || profileData.avatarUrl || localStorage.getItem('ethiodelala_avatar') || null,
+      }
       setUser(updated)
       localStorage.setItem('ethiodelala_user', JSON.stringify(updated))
+      if (updated.avatarUrl) {
+        localStorage.setItem('ethiodelala_avatar', updated.avatarUrl)
+      }
       return updated
     } catch (err) {
       throw new Error(parseDRFError(err))
     } finally {
       setLoading(false)
     }
-  }, [user, normaliseProfile])
+  }, [user])
 
   // ── submitVerification ──────────────────────────────────────────────────────
   // TODO: No backend endpoint exists yet for identity verification.
