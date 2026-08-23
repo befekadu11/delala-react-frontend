@@ -60,11 +60,11 @@ export default function Footer() {
   const [subscribed, setSubscribed] = useState(false)
 
   return (
-    <footer id="contact" className="footer-wave pt-16 pb-6 text-white">
+    <footer id="contact" className="footer-wave pt-8 pb-6 text-white">
       <div className="max-w-7xl mx-auto px-4 lg:px-6">
 
         {/* ── Trust badges strip ── */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-12 reveal">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8 reveal">
           {TRUST_BADGES.map(({ icon: Icon, label, sub }) => (
             <div key={label}
               className="flex items-center gap-3 rounded-2xl p-4"
@@ -82,7 +82,7 @@ export default function Footer() {
         </div>
 
         {/* ── Newsletter ── */}
-        <div className="footer-newsletter rounded-3xl p-6 lg:p-8 mb-14 reveal"
+        <div className="footer-newsletter rounded-3xl p-6 lg:p-8 mb-10 reveal"
           style={{ background:'rgba(255,255,255,0.07)', backdropFilter:'blur(12px)', border:'1px solid rgba(255,255,255,0.12)' }}>
           <div className="flex flex-col lg:flex-row items-start lg:items-center gap-6">
             <div className="flex-1">
@@ -133,7 +133,7 @@ export default function Footer() {
         </div>
 
         {/* ── Main grid ── */}
-        <div className="grid lg:grid-cols-12 gap-10 mb-12">
+        <div className="grid lg:grid-cols-12 gap-8 mb-8">
 
           {/* Brand column */}
           <div className="lg:col-span-4">
