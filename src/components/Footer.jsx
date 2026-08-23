@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   Mail, MapPin, Phone, MessageCircle, Clock,
   Facebook, Instagram, Twitter, Linkedin, Youtube,
@@ -51,6 +51,20 @@ const SOCIALS = [
 export default function Footer() {
   const [email,      setEmail]      = useState('')
   const [subscribed, setSubscribed] = useState(false)
+  const navigate = useNavigate()
+
+  const handleAnchorNav = (href) => {
+    if (!href || href === '#') return
+    const target = href.startsWith('#') ? href : `#${href.replace(/^#/, '')}`
+    if (window.location.pathname === '/') {
+      const el = document.querySelector(target)
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        return
+      }
+    }
+    navigate('/', { state: { scrollTo: target } })
+  }
 
   return (
     <footer id="contact" className="footer-wave text-white" style={{ paddingTop: '12px', paddingBottom: '24px' }}>
@@ -140,13 +154,23 @@ export default function Footer() {
               <ul className="space-y-2">
                 {section.links.map(l => (
                   <li key={l.label}>
-                    <a href={l.href}
-                      className="text-xs transition-colors duration-150"
-                      style={{ color:'rgba(255,255,255,0.52)' }}
-                      onMouseEnter={e => e.currentTarget.style.color='#54C5F8'}
-                      onMouseLeave={e => e.currentTarget.style.color='rgba(255,255,255,0.52)'}>
-                      {l.label}
-                    </a>
+                    {l.href.startsWith('/') ? (
+                      <Link to={l.href}
+                        className="text-xs transition-colors duration-150"
+                        style={{ color:'rgba(255,255,255,0.52)' }}
+                        onMouseEnter={e => e.currentTarget.style.color='#54C5F8'}
+                        onMouseLeave={e => e.currentTarget.style.color='rgba(255,255,255,0.52)'}>
+                        {l.label}
+                      </Link>
+                    ) : (
+                      <button type="button" onClick={() => handleAnchorNav(l.href)}
+                        className="text-xs transition-colors duration-150 text-left"
+                        style={{ color:'rgba(255,255,255,0.52)', background:'transparent', border:'none', padding:0, cursor:'pointer' }}
+                        onMouseEnter={e => e.currentTarget.style.color='#54C5F8'}
+                        onMouseLeave={e => e.currentTarget.style.color='rgba(255,255,255,0.52)'}>
+                        {l.label}
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>

@@ -29,7 +29,7 @@ function normalise(l, images, typeMap = {}, locMap = {}) {
     ...l,
     listing:     l.listing_type  || l.listing  || '',
     type:        prop.property_type?.name || typeMap[prop.property_type?.id ?? prop.property_type] || prop.property_type || l.type || '',
-    loc:         loc.neighborhood || loc.sub_city || locMap[prop.location?.id ?? prop.location] || l.loc || '',
+    loc:         loc.sub_city || loc.neighborhood || locMap[prop.location?.id ?? prop.location] || l.loc || '',
     beds:        prop.bedrooms   ?? l.beds   ?? 0,
     baths:       prop.bathrooms  ?? l.baths  ?? 0,
     area:        prop.area_sqm   ?? l.area   ?? 0,
@@ -97,7 +97,7 @@ export default function PropertyDetail() {
         Promise.all([getPropertyImages(), getPropertyTypes(), getLocations()])
           .then(([images, types, locs]) => {
             const typeMap = Object.fromEntries((Array.isArray(types) ? types : []).map(t => [t.id, t.name]))
-            const locMap  = Object.fromEntries((Array.isArray(locs)  ? locs  : []).map(l => [l.id, l.neighborhood || l.sub_city || '']))
+            const locMap  = Object.fromEntries((Array.isArray(locs)  ? locs  : []).map(l => [l.id, l.sub_city || l.neighborhood || '']))
             const norm = normalise(data, images, typeMap, locMap)
             setProperty(norm)
             const propId = data.property?.id ?? data.property

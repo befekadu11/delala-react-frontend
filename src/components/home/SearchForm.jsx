@@ -57,7 +57,7 @@ export default function SearchForm({ onSearch }) {
   const [typeId,        setTypeId]        = useState('all')
   const [beds,          setBeds]          = useState('any')
   const [sizeMin,       setSizeMin]       = useState(0)
-  const [sizeMax,       setSizeMax]       = useState(100)
+  const [sizeMax,       setSizeMax]       = useState(700)
   const [allListings,   setAllListings]   = useState([])   // normalised
   const [propertyTypes, setPropertyTypes] = useState([])   // [{ id, name }]
   const [locations,     setLocations]     = useState([])   // [{ id, city, sub_city, neighborhood }]
@@ -94,12 +94,15 @@ export default function SearchForm({ onSearch }) {
   // ── Derive size bounds from real data ─────────────────────────────────────
   const { realSizeMin, realSizeMax } = useMemo(() => {
     const areas = allListings.map(l => l.area).filter(a => a > 0)
-    if (areas.length === 0) return { realSizeMin: 20, realSizeMax: 500 }
+    if (areas.length === 0) return { realSizeMin: 0, realSizeMax: 700 }
     return {
       realSizeMin: Math.floor(Math.min(...areas)),
       realSizeMax: Math.ceil(Math.max(...areas)),
     }
   }, [allListings])
+
+  const sliderMin = 0
+  const sliderMax = 700
 
   // Initialise range sliders once we know the real bounds
   const initialised = useRef(false)
@@ -107,13 +110,11 @@ export default function SearchForm({ onSearch }) {
     if (initialised.current || allListings.length === 0) return
     initialised.current = true
     setSizeMin(0)
-    setSizeMax(100)
+    setSizeMax(sliderMax)
   }, [allListings])
 
-  // Convert 0-100 slider % to real m² values
-  const toSqm = (pct) => Math.round(realSizeMin + (pct / 100) * (realSizeMax - realSizeMin))
-  const minSqm = toSqm(sizeMin)
-  const maxSqm = sizeMax >= 100 ? Infinity : toSqm(sizeMax)
+  const minSqm = Math.min(sizeMin, sliderMax)
+  const maxSqm = sizeMax >= sliderMax ? sliderMax : sizeMax
 
   // ── Re-run search on every filter change ─────────────────────────────────
   // Re-run search on filter changes ONLY after the user has explicitly
@@ -149,7 +150,7 @@ export default function SearchForm({ onSearch }) {
       }
       // Size range
       if (p.area > 0 && p.area < minSqm) return false
-      if (maxSqm !== Infinity && p.area > 0 && p.area > maxSqm) return false
+      if (p.area > 0 && p.area > maxSqm) return false
       return true
     })
 
@@ -157,7 +158,7 @@ export default function SearchForm({ onSearch }) {
     const locLabel  = locId  === 'all' ? 'all locations'
       : (() => {
           const l = locations.find(x => String(x.id) === locId)
-          return l ? (l.neighborhood || l.sub_city || l.city || locId) : locId
+            return l ? (l.sub_city || l.city || locId) : locId
         })()
     const typeLabel = typeId === 'all' ? 'all types'
       : (propertyTypes.find(t => String(t.id) === typeId)?.name ?? typeId)
@@ -181,16 +182,16 @@ export default function SearchForm({ onSearch }) {
 
   const handleReset = () => {
     setListingType('all'); setLocId('all'); setTypeId('all')
-    setBeds('any'); setSizeMin(0); setSizeMax(100)
+    setBeds('any'); setSizeMin(0); setSizeMax(700)
     onSearch(null)
   }
 
   const trackBg = `linear-gradient(90deg,
-    #D6DEE3 0%, #D6DEE3 ${sizeMin}%,
-    #1B4F72 ${sizeMin}%, #2E76A8 ${sizeMax}%,
-    #D6DEE3 ${sizeMax}%, #D6DEE3 100%)`
+    #D6DEE3 0%, #D6DEE3 ${(sizeMin / sliderMax) * 100}%,
+    #1B4F72 ${(sizeMin / sliderMax) * 100}%, #2E76A8 ${(sizeMax / sliderMax) * 100}%,
+    #D6DEE3 ${(sizeMax / sliderMax) * 100}%, #D6DEE3 100%)`
 
-  // ── Group locations for the dropdown: city → neighborhoods ───────────────
+  // ── Group locations for the dropdown: city → sub-city ─────────────────────
   const locationGroups = useMemo(() => {
     const groups = {}
     locations.forEach(l => {
@@ -245,9 +246,7 @@ export default function SearchForm({ onSearch }) {
                   <optgroup key={city} label={city}>
                     {locs.map(l => (
                       <option key={l.id} value={String(l.id)}>
-                        {l.neighborhood || l.sub_city
-                          ? `${l.neighborhood || l.sub_city}${l.woreda ? ` – Woreda ${l.woreda}` : ''}`
-                          : city}
+                        {l.sub_city || city}
                       </option>
                     ))}
                   </optgroup>
@@ -315,19 +314,19 @@ export default function SearchForm({ onSearch }) {
             <div className="bg-ethio-surface border border-ethio-border rounded-xl px-3 py-3">
               <div className="flex items-center justify-between text-xs font-semibold text-ethio-ink mb-2">
                 <span>{minSqm} m²</span>
-                <span>to {maxSqm === Infinity ? `${realSizeMax}+ m²` : `${maxSqm} m²`}</span>
+                <span>to {maxSqm} m²</span>
               </div>
               <div className="relative h-6 flex items-center">
                 <div className="price-track absolute inset-x-0 top-1/2 -translate-y-1/2" style={{ background: trackBg }} />
-                <input type="range" min="0" max="100" value={sizeMin}
-                  onChange={e => setSizeMin(Math.min(parseInt(e.target.value), sizeMax - 5))}
+                <input type="range" min={sliderMin} max={sliderMax} step="10" value={sizeMin}
+                  onChange={e => setSizeMin(Math.min(parseInt(e.target.value), sizeMax - 10))}
                   className="absolute inset-0 w-full appearance-none bg-transparent pointer-events-none z-10
                     [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none
                     [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full
                     [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:border-[3px] [&::-webkit-slider-thumb]:border-ethio-primary
                     [&::-webkit-slider-thumb]:shadow-lg [&::-webkit-slider-thumb]:cursor-pointer" />
-                <input type="range" min="0" max="100" value={sizeMax}
-                  onChange={e => setSizeMax(Math.max(parseInt(e.target.value), sizeMin + 5))}
+                <input type="range" min={sliderMin} max={sliderMax} step="10" value={sizeMax}
+                  onChange={e => setSizeMax(Math.max(parseInt(e.target.value), sizeMin + 10))}
                   className="absolute inset-0 w-full appearance-none bg-transparent pointer-events-none z-20
                     [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none
                     [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full

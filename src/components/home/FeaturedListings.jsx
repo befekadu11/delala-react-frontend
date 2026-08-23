@@ -31,7 +31,7 @@ function normalise(l, images, typeMap = {}, locMap = {}) {
     type:       prop.property_type?.name
                   || typeMap[prop.property_type?.id ?? prop.property_type]
                   || String(prop.property_type || '') || '',
-    loc:        loc.neighborhood || loc.sub_city
+    loc:        loc.sub_city || loc.neighborhood
                   || locMap[prop.location?.id ?? prop.location] || '',
     beds:       prop.bedrooms  ?? 0,
     baths:      prop.bathrooms ?? 0,
@@ -185,7 +185,7 @@ export default function FeaturedListings() {
         if (cancelled) return
         const images  = Array.isArray(iData)   ? iData   : []
         const typeMap = Object.fromEntries((Array.isArray(tData)   ? tData   : []).map(t => [t.id, t.name]))
-        const locMap  = Object.fromEntries((Array.isArray(locData) ? locData : []).map(l => [l.id, l.neighborhood || l.sub_city || '']))
+        const locMap  = Object.fromEntries((Array.isArray(locData) ? locData : []).map(l => [l.id, l.sub_city || l.neighborhood || '']))
         setListings(Array.isArray(lData) ? lData.map(l => normalise(l, images, typeMap, locMap)) : [])
       })
       .catch(() => {})

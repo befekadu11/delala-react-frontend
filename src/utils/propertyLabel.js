@@ -28,7 +28,7 @@ export function propertyLabel(p, typeMap = {}, locMap = {}) {
     p.type || prop.type || ''
 
   const address =
-    loc.neighborhood || loc.sub_city ||
+    loc.sub_city || loc.neighborhood ||
     locMap[prop.location] ||
     p.loc || prop.loc || ''
 

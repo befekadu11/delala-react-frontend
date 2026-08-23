@@ -112,7 +112,7 @@ function normaliseProperty(p, listings, verifications, images, typeMap={}, locMa
   return {
     ...p,
     img:            primaryImg?.image_url || resolveImg(p),
-    loc:            loc.neighborhood || loc.sub_city || locMap[p.location] || '',
+    loc:            loc.sub_city || loc.neighborhood || locMap[p.location] || '',
     type:           p.property_type?.name || typeMap[p.property_type] || p.property_type || '',
     beds:           p.bedrooms ?? 0, baths: p.bathrooms ?? 0, area: p.area_sqm ?? 0,
     price:          linked?.price        || 0,
@@ -136,7 +136,7 @@ function normaliseListing(l, typeMap={}, locMap={}, images=[]) {
     img:     primaryImg?.image_url || resolveImg(l) || resolveImg(prop),
     listing: l.listing_type || '',
     type:    prop.property_type?.name || typeMap[prop.property_type?.id??prop.property_type] || prop.property_type || '',
-    loc:     loc.neighborhood || loc.sub_city || locMap[prop.location?.id??prop.location] || '',
+    loc:     loc.sub_city || loc.neighborhood || locMap[prop.location?.id??prop.location] || '',
     beds:    prop.bedrooms??0, baths: prop.bathrooms??0, area: prop.area_sqm??0,
     status:  l.status || 'draft', price: l.price || 0,
   }

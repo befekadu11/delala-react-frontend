@@ -42,7 +42,7 @@ export default function Properties() {
         setListings(Array.isArray(lData) ? lData : [])
         setImages(Array.isArray(iData) ? iData : [])
         setTypeMap(Object.fromEntries((Array.isArray(tData) ? tData : []).map(t => [t.id, t.name])))
-        setLocMap(Object.fromEntries((Array.isArray(locData) ? locData : []).map(l => [l.id, l.neighborhood || l.sub_city || ''])))
+        setLocMap(Object.fromEntries((Array.isArray(locData) ? locData : []).map(l => [l.id, l.sub_city || l.neighborhood || ''])))
       })
       .catch(err => setError(parseDRFError(err)))
       .finally(() => setLoading(false))
@@ -78,7 +78,7 @@ export default function Properties() {
       listing: l.listing_type || l.listing || '',
       type:    l.property?.property_type?.name || typeMap[l.property?.property_type] || typeMap[l.property?.property_type?.id] || l.property?.property_type || l.type || '',
       typeId:  String(l.property?.property_type?.id ?? l.property?.property_type ?? ''),
-      loc:     l.property?.location?.neighborhood || l.property?.location?.sub_city || locMap[l.property?.location] || locMap[l.property?.location?.id] || l.loc || '',
+      loc:     l.property?.location?.sub_city || l.property?.location?.neighborhood || locMap[l.property?.location] || locMap[l.property?.location?.id] || l.loc || '',
       img:     primaryImg?.image_url || l.img || '',
       status:  l.status || '',
     }

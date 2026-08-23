@@ -46,7 +46,7 @@ function normalise(p, listings, verifs, images, typeMap = {}, locMap = {}) {
   const primaryImg = myImages.find(img => img.is_primary) || myImages[0]
   return {
     ...p,
-    loc:           loc.neighborhood || loc.sub_city || locMap[p.location] || '',
+    loc:           loc.sub_city || loc.neighborhood || locMap[p.location] || '',
     type:          p.property_type?.name || typeMap[p.property_type] || p.property_type || '',
     beds:          p.bedrooms  ?? 0,
     baths:         p.bathrooms ?? 0,
@@ -88,7 +88,7 @@ export default function ListingPage() {
         const vArr = Array.isArray(verifs)   ? verifs   : []
         const iArr = Array.isArray(images)   ? images   : []
         const typeMap = Object.fromEntries((Array.isArray(types) ? types : []).map(t => [t.id, t.name]))
-        const locMap  = Object.fromEntries((Array.isArray(locs)  ? locs  : []).map(l => [l.id, l.neighborhood || l.sub_city || '']))
+        const locMap  = Object.fromEntries((Array.isArray(locs)  ? locs  : []).map(l => [l.id, l.sub_city || l.neighborhood || '']))
         setProperties(mine.map(p => normalise(p, lArr, vArr, iArr, typeMap, locMap)))
       })
       .catch(err => { if (!cancelled) setError(parseDRFError(err)) })

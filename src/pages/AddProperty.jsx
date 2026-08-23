@@ -242,11 +242,10 @@ export default function AddProperty() {
   const [locations,   setLocations]  = useState([])
 
   // 4-level location cascade state
-  const [selCity,      setSelCity]      = useState('')
-  const [selSubCity,   setSelSubCity]   = useState('')
-  const [selWoreda,    setSelWoreda]    = useState('')   // 'custom' or a woreda string
-  const [customWoreda, setCustomWoreda] = useState('')   // free-text when selWoreda==='custom'
-  const [selNeighborhood, setSelNeighborhood] = useState('')
+  const [selCity,         setSelCity]         = useState('')
+  const [selSubCity,      setSelSubCity]      = useState('')
+  const [selWoreda,       setSelWoreda]       = useState('')
+  const [selNeighborhood,  setSelNeighborhood] = useState('')
 
   useEffect(() => {
     getPropertyTypes().then(setPropTypes).catch(() => {})
@@ -291,7 +290,7 @@ export default function AddProperty() {
       // Apply cascade values immediately — locations are now loaded
       setSelCity(loc.city         || '')
       setSelSubCity(loc.sub_city  || '')
-      setSelWoreda(loc.woreda     ? String(loc.woreda) : '')
+      setSelWoreda(loc.woreda    ? String(loc.woreda) : '')
       setSelNeighborhood(loc.neighborhood || '')
 
       const myImages = (Array.isArray(images) ? images : [])
@@ -337,8 +336,7 @@ export default function AddProperty() {
   // Resolve locationId: find the best-matching location row from the cascade
   // selections, then store its id in form.locationId.
   const resolveLocationId = (city, subCity, woreda, neighborhood) => {
-    const effectiveWoreda = woreda === 'custom' ? customWoreda : woreda
-    // Try most-specific match first, progressively relax
+    const effectiveWoreda = woreda || ''
     const match =
       locations.find(l =>
         l.city === city &&
@@ -361,19 +359,17 @@ export default function AddProperty() {
   // Handlers that cascade-reset downstream selections
   const handleCityChange = (city) => {
     setSelCity(city)
-    setSelSubCity(''); setSelWoreda(''); setCustomWoreda(''); setSelNeighborhood('')
+    setSelSubCity(''); setSelWoreda(''); setSelNeighborhood('')
     setForm(p => ({ ...p, locationId: '' }))
   }
   const handleSubCityChange = (sc) => {
     setSelSubCity(sc)
-    setSelWoreda(''); setCustomWoreda(''); setSelNeighborhood('')
+    setSelWoreda(''); setSelNeighborhood('')
     setForm(p => ({ ...p, locationId: resolveLocationId(selCity, sc, '', '') }))
   }
   const handleWoRedaChange = (w) => {
     setSelWoreda(w)
-    if (w !== 'custom') setCustomWoreda('')
-    setSelNeighborhood('')
-    setForm(p => ({ ...p, locationId: resolveLocationId(selCity, selSubCity, w, '') }))
+    setForm(p => ({ ...p, locationId: resolveLocationId(selCity, selSubCity, w, selNeighborhood) }))
   }
   const handleNeighborhoodChange = (n) => {
     setSelNeighborhood(n)
@@ -386,9 +382,8 @@ export default function AddProperty() {
     if (!form.propertyType)    { setError('Property type is required.');  return }
     if (!selCity)              { setError('Please select a city.');        return }
     if (!selSubCity)           { setError('Please select a sub-city.');    return }
-    if (selWoreda === 'custom' && !customWoreda.trim()) {
-      setError('Please enter the woreda number.'); return
-    }
+    if (!selWoreda.trim())     { setError('Please enter the woreda number.'); return }
+    if (!selNeighborhood.trim()) { setError('Please enter the neighborhood.'); return }
     if (!form.description.trim()) { setError('Description is required.'); return }
     if (!isEdit && photos.length === 0) { setError('At least one property photo is required.'); return }
     if (!isEdit && docs.length === 0 && !existingDocument) { setError('An ownership document is required.'); return }
@@ -410,7 +405,7 @@ export default function AddProperty() {
     setSaving(true)
 
     // Resolve the final locationId synchronously (state update above may not have flushed)
-    const effectiveWoreda = selWoreda === 'custom' ? customWoreda : selWoreda
+    const effectiveWoreda = selWoreda.trim()
     let finalLocationId = form.locationId
     if (!finalLocationId) {
       const fallback =
@@ -603,41 +598,30 @@ export default function AddProperty() {
             </select>
           </Field>
 
-          {/* Row 3: Woreda — dropdown + optional manual entry */}
-          <div style={{ display: 'grid', gridTemplateColumns: woredas.length > 0 ? '1fr 1fr' : '1fr', gap: 12 }}>
-            <Field label="Woreda">
-              <select value={selWoreda} onChange={e => handleWoRedaChange(e.target.value)}
-                style={{ ...inp, opacity: selSubCity ? 1 : 0.5 }} onFocus={onF} onBlur={onB}
-                disabled={!selSubCity}>
-                <option value="">Select woreda…</option>
-                {woredas.map(w => <option key={w} value={w}>Woreda {w}</option>)}
-                <option value="custom">Enter manually…</option>
-              </select>
-            </Field>
-            {selWoreda === 'custom' && (
-              <Field label="Woreda number">
-                <input
-                  type="text"
-                  value={customWoreda}
-                  onChange={e => {
-                    setCustomWoreda(e.target.value)
-                    setForm(p => ({ ...p, locationId: resolveLocationId(selCity, selSubCity, 'custom', selNeighborhood) }))
-                  }}
-                  placeholder="e.g. 05"
-                  style={inp} onFocus={onF} onBlur={onB}
-                />
-              </Field>
-            )}
-          </div>
+          {/* Row 3: Woreda */}
+          <Field label="Woreda" required>
+            <input
+              type="text"
+              value={selWoreda}
+              onChange={e => handleWoRedaChange(e.target.value)}
+              placeholder="e.g. 05"
+              style={{ ...inp, opacity: selSubCity ? 1 : 0.5 }}
+              onFocus={onF} onBlur={onB}
+              disabled={!selSubCity}
+            />
+          </Field>
 
           {/* Row 4: Neighborhood */}
-          <Field label="Neighborhood">
-            <select value={selNeighborhood} onChange={e => handleNeighborhoodChange(e.target.value)}
-              style={{ ...inp, opacity: selSubCity ? 1 : 0.5 }} onFocus={onF} onBlur={onB}
-              disabled={!selSubCity}>
-              <option value="">Select neighborhood (optional)…</option>
-              {neighborhoods.map(n => <option key={n} value={n}>{n}</option>)}
-            </select>
+          <Field label="Neighborhood" required>
+            <input
+              type="text"
+              value={selNeighborhood}
+              onChange={e => handleNeighborhoodChange(e.target.value)}
+              placeholder="e.g. Bole Michael"
+              style={{ ...inp, opacity: selSubCity ? 1 : 0.5 }}
+              onFocus={onF} onBlur={onB}
+              disabled={!selSubCity}
+            />
           </Field>
 
           {/* Show resolved location id for debugging — hidden in production */}

@@ -57,8 +57,9 @@ export default function Navbar() {
   }, [mobileOpen])
 
   const closeAllMenus = () => {
-    setMobileOpen(false); setLangOpen(false)
-    setUserOpen(false); setSearchOpen(false)
+    setMobileOpen(false)
+    setUserOpen(false)
+    setSearchOpen(false)
   }
 
   const handleAnchorNav = (href) => {

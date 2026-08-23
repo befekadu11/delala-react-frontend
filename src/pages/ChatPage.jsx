@@ -57,7 +57,7 @@ export default function ChatPage() {
       ...l,
       listing:     l.listing_type || '',
       type:        prop.property_type?.name || typeMap[prop.property_type] || '',
-      loc:         loc.neighborhood || loc.sub_city || locMap[prop.location] || '',
+      loc:         loc.sub_city || loc.neighborhood || locMap[prop.location] || '',
       img:         l.primary_image?.image_url || '',
       agent:       prop.owner?.full_name || l.owner_name || 'Property Owner',
       agentAvatar: prop.owner?.avatar_url || prop.owner?.avatarUrl || l.owner_avatar || null,
