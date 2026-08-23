@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Eye, EyeOff, ArrowRight, CheckCircle2, ShieldCheck, UserRound, BadgeCheck } from 'lucide-react'
+import { Eye, EyeOff, ArrowRight, CheckCircle2, ShieldCheck, UserRound } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
 import Logo from '../components/Logo.jsx'
 
@@ -146,11 +146,11 @@ export default function Register() {
           <div className="relative z-10">
             <div className="mb-8 flex items-center gap-3">
               <div className="rounded-2xl bg-white/10 p-2.5 ring-1 ring-white/10 backdrop-blur-sm">
-                <BadgeCheck size={22} className="text-sky-200" />
+                <Logo size={28} variant="white" />
               </div>
               <div>
                 <p className="text-lg font-black tracking-tight">Ethio Delala</p>
-                <p className="text-xs text-sky-100/80">Property made simple</p>
+                <p className="text-xs text-sky-100/80">Find your home</p>
               </div>
             </div>
 
@@ -164,7 +164,7 @@ export default function Register() {
             {[
               ['Save homes you love', 'Keep a shortlist of homes you want to revisit.'],
               ['List with confidence', 'Upload your property with guided validation and support.'],
-              ['Stay connected', 'Chat and coordinate with agents in one place.'],
+              ['Stay connected', 'Chat and coordinate with sellers in one place.'],
             ].map(([title, text]) => (
               <div key={title} className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/5 p-3 backdrop-blur-sm">
                 <CheckCircle2 size={18} className="mt-0.5 text-emerald-300" />
@@ -183,7 +183,7 @@ export default function Register() {
               <Logo size={42} />
               <div>
                 <p className="text-lg font-black text-ethio-primary">Ethio Delala</p>
-                <p className="text-xs text-gray-500">Property made simple</p>
+                <p className="text-xs text-gray-500">Find your home</p>
               </div>
             </div>
 

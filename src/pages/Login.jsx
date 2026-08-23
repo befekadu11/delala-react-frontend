@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
-import { Eye, EyeOff, ArrowRight, CheckCircle2, ShieldCheck, Smartphone, LockKeyhole, House } from 'lucide-react'
+import { Eye, EyeOff, ArrowRight, CheckCircle2, ShieldCheck, Smartphone, LockKeyhole } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
 import Logo from '../components/Logo.jsx'
 
@@ -114,8 +114,8 @@ export default function Login() {
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,_rgba(255,255,255,0.28),_transparent_28%)]" />
           <div className="relative z-10">
             <div className="mb-8 flex items-center gap-3">
-              <div className="rounded-2xl bg-white/10 p-2 shadow-lg shadow-sky-900/20 backdrop-blur-sm">
-                <House size={22} className="text-sky-200" />
+              <div className="rounded-2xl bg-white/10 p-2 shadow-lg shadow-sky-900/20 backdrop-blur-sm ring-1 ring-white/10">
+                <Logo size={28} variant="white" />
               </div>
               <div>
                 <p className="text-lg font-black tracking-tight">Ethio Delala</p>
@@ -137,7 +137,7 @@ export default function Login() {
             {[
               ['Verified listings', 'Browse homes and rentals vetted by trusted sellers.'],
               ['Secure access', 'Your account and inbox stay protected and private.'],
-              ['Fast response', 'Connect with owners and agents in just a few taps.'],
+              ['Fast response', 'Connect with sellers in just a few taps.'],
             ].map(([title, text]) => (
               <div key={title} className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/5 p-3.5 backdrop-blur-sm">
                 <CheckCircle2 size={18} className="mt-0.5 text-emerald-300" />
