@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext.jsx'
-import { LanguageProvider } from './context/LanguageContext.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 
 // Scrolls to top on every route change
@@ -44,40 +43,38 @@ const Auth = ({ children }) => <ProtectedRoute>{children}</ProtectedRoute>
 
 export default function App() {
   return (
-    <LanguageProvider>
-      <AuthProvider>
-        <Suspense fallback={<Spinner />}>
-          <ScrollToTop />
-          <Routes>
-            {/* ── Public ── */}
-            <Route path="/"                element={<Home />} />
-            <Route path="/properties"      element={<Properties />} />
-            <Route path="/property/:id"    element={<PropertyDetail />} />
-            <Route path="/login"           element={<Login />} />
-            <Route path="/register"        element={<Register />} />
-            <Route path="/forgot-password" element={<ForgotPassword />} />
+    <AuthProvider>
+      <Suspense fallback={<Spinner />}>
+        <ScrollToTop />
+        <Routes>
+          {/* ── Public ── */}
+          <Route path="/"                element={<Home />} />
+          <Route path="/properties"      element={<Properties />} />
+          <Route path="/property/:id"    element={<PropertyDetail />} />
+          <Route path="/login"           element={<Login />} />
+          <Route path="/register"        element={<Register />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
 
-            {/* ── Authenticated ── */}
-            <Route path="/profile"         element={<Auth><UserProfile /></Auth>} />
-            <Route path="/edit-profile"    element={<Auth><EditProfile /></Auth>} />
-            <Route path="/add-property"    element={<Auth><AddProperty /></Auth>} />
-            <Route path="/list-property"   element={<Auth><ListingPage /></Auth>} />
-            <Route path="/payment"         element={<Auth><PaymentPage /></Auth>} />
-            <Route path="/chat/:propertyId" element={<Auth><ChatPage /></Auth>} />
-            <Route path="/conversations"   element={<Auth><ConversationsPage /></Auth>} />
+          {/* ── Authenticated ── */}
+          <Route path="/profile"         element={<Auth><UserProfile /></Auth>} />
+          <Route path="/edit-profile"    element={<Auth><EditProfile /></Auth>} />
+          <Route path="/add-property"    element={<Auth><AddProperty /></Auth>} />
+          <Route path="/list-property"   element={<Auth><ListingPage /></Auth>} />
+          <Route path="/payment"         element={<Auth><PaymentPage /></Auth>} />
+          <Route path="/chat/:propertyId" element={<Auth><ChatPage /></Auth>} />
+          <Route path="/conversations"   element={<Auth><ConversationsPage /></Auth>} />
 
-            {/* ── Legacy redirects ── */}
-            <Route path="/buyer-profile"   element={<Navigate to="/profile" replace />} />
-            <Route path="/seller-profile"  element={<Navigate to="/profile" replace />} />
-            <Route path="/seller-dashboard" element={<Navigate to="/profile" replace />} />
-            {/* Verification is no longer in the listing flow — redirect to profile */}
-            <Route path="/verification"    element={<Navigate to="/profile" replace />} />
+          {/* ── Legacy redirects ── */}
+          <Route path="/buyer-profile"   element={<Navigate to="/profile" replace />} />
+          <Route path="/seller-profile"  element={<Navigate to="/profile" replace />} />
+          <Route path="/seller-dashboard" element={<Navigate to="/profile" replace />} />
+          {/* Verification is no longer in the listing flow — redirect to profile */}
+          <Route path="/verification"    element={<Navigate to="/profile" replace />} />
 
-            {/* ── Catch-all ── */}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Suspense>
-      </AuthProvider>
-    </LanguageProvider>
+          {/* ── Catch-all ── */}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
+    </AuthProvider>
   )
 }

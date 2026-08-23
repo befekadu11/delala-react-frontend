@@ -8,29 +8,26 @@ import {
   LifeBuoy, PhoneCall, Heart, Settings, Bell
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
-import { useLanguage } from '../context/LanguageContext.jsx'
 import Logo from './Logo.jsx'
+
+const NAV_LINKS = [
+  { label: 'Home',         href: '/',                isRoute: true, icon: Home },
+  { label: 'Properties',   href: '/properties',      isRoute: true, icon: Building2 },
+  { label: 'How It Works', href: '#how-it-works',    isRoute: false, icon: Sparkles },
+  { label: 'About',        href: '#why-ethiodelala', isRoute: false, icon: Info },
+  { label: 'Contact',      href: '#contact',         isRoute: false, icon: Mail },
+]
 
 export default function Navbar() {
   const [scrolled,   setScrolled]   = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [langOpen,   setLangOpen]   = useState(false)
   const [userOpen,   setUserOpen]   = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQ,    setSearchQ]    = useState('')
   const searchInputRef = useRef(null)
-  const langRef  = useRef(null)
   const userRef  = useRef(null)
   const navigate = useNavigate()
   const { isAuthenticated, user, logout } = useAuth()
-  const { language, setLanguage, messages } = useLanguage()
-  const navLinks = [
-    { label: messages.nav.home, href: '/', isRoute: true, icon: Home },
-    { label: messages.nav.properties, href: '/properties', isRoute: true, icon: Building2 },
-    { label: messages.nav.how, href: '#how-it-works', isRoute: false, icon: Sparkles },
-    { label: messages.nav.about, href: '#why-ethiodelala', isRoute: false, icon: Info },
-    { label: messages.nav.contact, href: '#contact', isRoute: false, icon: Mail },
-  ]
 
   useEffect(() => {
     const fn = () => setScrolled(window.scrollY > 30)
@@ -40,7 +37,6 @@ export default function Navbar() {
 
   useEffect(() => {
     const fn = (e) => {
-      if (langRef.current && !langRef.current.contains(e.target)) setLangOpen(false)
       if (userRef.current && !userRef.current.contains(e.target)) setUserOpen(false)
     }
     document.addEventListener('mousedown', fn)
@@ -117,7 +113,7 @@ export default function Navbar() {
             <span className="flex items-center gap-2 rounded-full px-2.5 py-1 text-xs font-medium"
               style={{ background:'rgba(255,255,255,0.06)', color:'rgba(255,255,255,0.75)' }}>
               <span className="pulse-dot" style={{ width:6, height:6 }} />
-              <span>{messages.nav.allSystems}</span>
+              <span>All systems operational</span>
             </span>
             <span className="hidden text-white/30 md:inline">·</span>
             <span className="hidden items-center gap-1.5 md:inline-flex text-xs"
@@ -132,47 +128,15 @@ export default function Navbar() {
               style={{ color:'rgba(255,255,255,0.6)' }}
               onMouseEnter={e => e.currentTarget.style.color='#fff'}
               onMouseLeave={e => e.currentTarget.style.color='rgba(255,255,255,0.6)'}>
-              <LifeBuoy size={12} /> {messages.nav.helpCenter}
+              <LifeBuoy size={12} /> Help Center
             </a>
             <a href="#agents"
               className="hidden items-center gap-1.5 sm:inline-flex text-xs transition-colors"
               style={{ color:'rgba(255,255,255,0.6)' }}
               onMouseEnter={e => e.currentTarget.style.color='#fff'}
               onMouseLeave={e => e.currentTarget.style.color='rgba(255,255,255,0.6)'}>
-              <BriefcaseBusiness size={12} /> {messages.nav.forAgents}
+              <BriefcaseBusiness size={12} /> For Agents
             </a>
-
-            {/* Language picker */}
-            <div className="relative" ref={langRef}>
-              <button
-                onClick={() => setLangOpen(o => !o)}
-                className="flex items-center gap-1.5 rounded-full px-2 py-1 text-xs transition-all"
-                style={{ color:'rgba(255,255,255,0.75)',
-                  background: langOpen ? 'rgba(255,255,255,0.08)' : 'transparent' }}
-                onMouseEnter={e => e.currentTarget.style.background='rgba(255,255,255,0.08)'}
-                onMouseLeave={e => { if (!langOpen) e.currentTarget.style.background='transparent' }}
-                aria-label="Select language" aria-expanded={langOpen}>
-                <Globe size={13} />
-                <span className="font-semibold">{language}</span>
-                <ChevronDown size={11} style={{ transition:'transform 0.2s', transform: langOpen ? 'rotate(180deg)' : 'none' }} />
-              </button>
-              <div className={`lang-menu absolute right-0 top-full mt-2 z-50 ${langOpen ? 'open' : ''}`}
-                style={{ background:'#fff', borderRadius:12, border:'1px solid #D6E8F7',
-                  boxShadow:'0 8px 32px -8px rgba(1,87,155,0.18)', minWidth:160, overflow:'hidden' }}>
-                {[['EN','🇬🇧','English'],['AM','🇪🇹','አማርኛ'],['OR','🇪🇹','Afan Oromo']].map(([code, flag, label]) => (
-                  <button key={code}
-                    onClick={() => { setLanguage(code); setLangOpen(false) }}
-                    className="w-full text-left px-4 py-2.5 flex items-center gap-2 text-sm transition-colors"
-                    style={{ color:'#0D1B2A' }}
-                    onMouseEnter={e => e.currentTarget.style.background='#E3F2FD'}
-                    onMouseLeave={e => e.currentTarget.style.background='transparent'}>
-                    <span className="text-base">{flag}</span>
-                    <span className="font-medium">{label}</span>
-                    {language === code && <span style={{ marginLeft:'auto', color:'#01579B', fontSize:10, fontWeight:700 }}>✓</span>}
-                  </button>
-                ))}
-              </div>
-            </div>
           </div>
         </div>
       </div>
@@ -208,7 +172,7 @@ export default function Navbar() {
 
           {/* Desktop nav */}
           <nav className="hidden items-center gap-0.5 lg:flex">
-            {navLinks.map(({ label, href, isRoute, icon: Icon }) =>
+            {NAV_LINKS.map(({ label, href, isRoute, icon: Icon }) =>
               isRoute ? (
                 <NavLink key={label} to={href} end={href === '/'}
                   className={({ isActive }) =>
@@ -244,7 +208,7 @@ export default function Navbar() {
                 <div style={{ position:'relative' }}>
                   <Search size={14} style={{ position:'absolute', left:12, top:'50%', transform:'translateY(-50%)', color:'#78909C', pointerEvents:'none' }} />
                   <input ref={searchInputRef} value={searchQ} onChange={e => setSearchQ(e.target.value)}
-                   placeholder={isAuthenticated ? messages.search.placeholderPeople : messages.search.placeholder}
+                   placeholder={isAuthenticated ? 'Search properties or people…' : 'Search properties…'}
                     style={{
                       width:220, paddingLeft:36, paddingRight:14, paddingTop:9, paddingBottom:9,
                       border:'1.5px solid #B3D9F5', borderRadius:24, fontSize:13,
@@ -287,7 +251,7 @@ export default function Navbar() {
                   background:'linear-gradient(145deg, #0d6da5 0%, #01579B 100%)',
                   boxShadow:'0 2px 8px -2px rgba(1,87,155,0.35), inset 0 1px 0 rgba(255,255,255,0.15)',
                 }}>
-                <Plus size={15} strokeWidth={2.5} /> {messages.nav.listProperties}
+                <Plus size={15} strokeWidth={2.5} /> List Property
               </Link>
             ) : (
               <Link to="/login" state={{ intent:'add-property' }}
@@ -298,7 +262,7 @@ export default function Navbar() {
                   color:'#01579B', background:'#ffffff',
                   boxShadow:'0 1px 4px rgba(1,87,155,0.08)',
                 }}>
-                <Plus size={15} strokeWidth={2.5} /> {messages.nav.listProperties}
+                <Plus size={15} strokeWidth={2.5} /> List Property
               </Link>
             )}
 
@@ -352,9 +316,9 @@ export default function Navbar() {
 
                     {/* Menu items */}
                     {[
-                      { to:'/profile',       Icon:User,          label:messages.nav.myProfile },
-                      { to:'/conversations', Icon:MessageCircle, label:messages.nav.myChats },
-                      { to:'/add-property',  Icon:Plus,          label:messages.nav.listProperties },
+                      { to:'/profile',       Icon:User,          label:'My Profile' },
+                      { to:'/conversations', Icon:MessageCircle, label:'My Chats' },
+                      { to:'/add-property',  Icon:Plus,          label:'Add Property' },
                     ].map(({ to, Icon, label }) => (
                       <Link key={to} to={to} onClick={() => setUserOpen(false)}
                         className="flex items-center gap-2.5 px-4 py-2.5 text-sm transition-colors"
@@ -373,7 +337,7 @@ export default function Navbar() {
                         onMouseEnter={e => e.currentTarget.style.background='#FEF2F2'}
                         onMouseLeave={e => e.currentTarget.style.background='transparent'}>
                         <LogOut size={14} style={{ flexShrink:0 }} />
-                        <span className="font-medium">{messages.nav.logOut}</span>
+                        <span className="font-medium">Log out</span>
                       </button>
                     </div>
                   </div>
@@ -387,7 +351,7 @@ export default function Navbar() {
                   background:'linear-gradient(145deg, #0d6da5 0%, #013d6e 100%)',
                   boxShadow:'0 2px 8px -2px rgba(1,87,155,0.35), inset 0 1px 0 rgba(255,255,255,0.15)',
                 }}>
-                {messages.nav.signIn} <ArrowRight size={14} />
+                Sign In <ArrowRight size={14} />
               </Link>
             )}
 
@@ -453,7 +417,7 @@ export default function Navbar() {
               <span style={{ fontSize:10, fontWeight:700, letterSpacing:'0.1em', textTransform:'uppercase', color:MUTED }}>Navigation</span>
             </div>
             <nav style={{ padding:'0 10px', backgroundColor:DRAWER_BG, flexShrink:0 }}>
-              {navLinks.map(({ label, href, isRoute, icon: Icon }) =>
+              {NAV_LINKS.map(({ label, href, isRoute, icon: Icon }) =>
                 isRoute ? (
                   <Link key={label} to={href} onClick={closeAllMenus} style={{ ...navItemBase }}
                     onMouseEnter={e => e.currentTarget.style.backgroundColor=TINT}
@@ -481,8 +445,8 @@ export default function Navbar() {
                 </div>
                 <nav style={{ padding:'0 10px', backgroundColor:DRAWER_BG, flexShrink:0 }}>
                   {[
-                    { to:'/profile',       Icon:User,          label:messages.nav.myProfile },
-                    { to:'/conversations', Icon:MessageCircle, label:messages.nav.myChats },
+                    { to:'/profile',       Icon:User,          label:'My Profile' },
+                    { to:'/conversations', Icon:MessageCircle, label:'My Chats' },
                   ].map(({ to, Icon, label }) => (
                     <Link key={to} to={to} onClick={closeAllMenus} style={{ ...navItemBase }}
                       onMouseEnter={e => e.currentTarget.style.backgroundColor=TINT}
@@ -508,13 +472,13 @@ export default function Navbar() {
                   </Link>
                   <button onClick={() => { handleLogout(); closeAllMenus() }}
                     style={{ padding:'13px', borderRadius:12, border:'1.5px solid #fca5a5', fontSize:15, fontWeight:600, color:'#ef4444', background:DRAWER_BG, cursor:'pointer' }}>
-                    {messages.nav.logOut}
+                    Log out
                   </button>
                 </>
               ) : (
                 <Link to="/login" state={{ intent:'add-property' }} onClick={closeAllMenus}
                   style={{ display:'flex', alignItems:'center', justifyContent:'center', gap:8, padding:'13px', borderRadius:12, textDecoration:'none', fontSize:15, fontWeight:700, color:'#ffffff', background:'linear-gradient(145deg, #0d6da5 0%, #01579B 100%)', boxShadow:'0 4px 12px -4px rgba(1,87,155,0.45)' }}>
-                  <Plus size={16} /> {messages.nav.listProperties}
+                  <Plus size={16} /> List Properties
                 </Link>
               )}
             </div>

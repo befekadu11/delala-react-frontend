@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { Eye, EyeOff, ArrowRight, CheckCircle2, ShieldCheck, Smartphone, LockKeyhole, House } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
-import { useLanguage } from '../context/LanguageContext.jsx'
 import Logo from '../components/Logo.jsx'
 
 // ── Shared input style helpers ──────────────────────────────────────────────
@@ -83,7 +82,6 @@ function PasswordField({ value, onChange, placeholder, autoComplete }) {
 // ── Login page ────────────────────────────────────────────────────────────────
 export default function Login() {
   const { login, loading } = useAuth()
-  const { messages } = useLanguage()
   const navigate = useNavigate()
   const location = useLocation()
   const from     = location.state?.from || null
@@ -121,25 +119,25 @@ export default function Login() {
               </div>
               <div>
                 <p className="text-lg font-black tracking-tight">Ethio Delala</p>
-                <p className="text-xs text-sky-100/80">{messages.auth.findHome}</p>
+                <p className="text-xs text-sky-100/80">Find your home</p>
               </div>
             </div>
 
             <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-sky-100">
               <ShieldCheck size={14} className="text-emerald-300" />
-              {messages.auth.trustedMarketplace}
+              Trusted property marketplace
             </div>
 
             <h1 className="max-w-xs text-4xl font-black leading-tight tracking-tight">
-              {messages.auth.easier}
+              Welcome back to simpler home hunting.
             </h1>
           </div>
 
           <div className="relative z-10 space-y-4">
             {[
-              [messages.auth.trustedMarketplace, messages.auth.trustedCopy],
-              [messages.auth.secureLogin, messages.auth.secureCopy],
-              [messages.home.liveNow, messages.auth.fastCopy],
+              ['Verified listings', 'Browse homes and rentals vetted by trusted agents.'],
+              ['Secure access', 'Your account and inbox stay protected and private.'],
+              ['Fast response', 'Connect with owners and agents in just a few taps.'],
             ].map(([title, text]) => (
               <div key={title} className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/5 p-3.5 backdrop-blur-sm">
                 <CheckCircle2 size={18} className="mt-0.5 text-emerald-300" />
@@ -158,16 +156,16 @@ export default function Login() {
               <Logo size={42} />
               <div>
                 <p className="text-lg font-black text-ethio-primary">Ethio Delala</p>
-                <p className="text-xs text-gray-500">{messages.auth.findHome}</p>
+                <p className="text-xs text-gray-500">Find your home</p>
               </div>
             </div>
  
             <div className="mb-6">
               <p className="mb-2 inline-flex items-center gap-2 rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-sky-700">
-                <Smartphone size={12} /> {messages.auth.secureLogin}
+                <Smartphone size={12} /> Secure login
               </p>
-              <h2 className="text-3xl font-black tracking-tight text-slate-900">{messages.auth.welcome}</h2>
-              <p className="mt-2 text-sm text-slate-600">{messages.auth.info}</p>
+              <h2 className="text-3xl font-black tracking-tight text-slate-900">Welcome back</h2>
+              <p className="mt-2 text-sm text-slate-600">Sign in to continue managing listings, saved homes, and conversations.</p>
             </div>
 
             {error && (
@@ -179,16 +177,16 @@ export default function Login() {
             <form onSubmit={handleSubmit} noValidate className="space-y-4">
               <div>
                 <label className="mb-2 block text-sm font-semibold text-slate-700">
-                  {messages.auth.phone}
+                  Phone number <span className="text-red-500">*</span>
                 </label>
                 <PhoneField value={phone} onChange={setPhone} />
               </div>
 
               <div>
                 <label className="mb-2 block text-sm font-semibold text-slate-700">
-                  {messages.auth.password}
+                  Password <span className="text-red-500">*</span>
                 </label>
-                <PasswordField value={password} onChange={e => setPassword(e.target.value)} placeholder={messages.auth.password} autoComplete="current-password" />
+                <PasswordField value={password} onChange={e => setPassword(e.target.value)} placeholder="Your password" autoComplete="current-password" />
               </div>
 
               <button type="submit" disabled={loading} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#01579B] to-[#0d8bd9] px-4 py-3.5 text-base font-bold text-white shadow-lg shadow-sky-500/20 transition hover:translate-y-[-1px] hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-70">
@@ -196,7 +194,7 @@ export default function Login() {
                   <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
                 ) : (
                   <>
-                    {messages.auth.login}
+                    Log in
                     <ArrowRight size={16} />
                   </>
                 )}
@@ -205,11 +203,11 @@ export default function Login() {
 
             <div className="mt-6 text-center">
               <Link to="/forgot-password" className="inline-flex items-center gap-2 text-sm font-semibold text-sky-700 hover:text-sky-800">
-                <LockKeyhole size={14} /> {messages.auth.forgot}
+                <LockKeyhole size={14} /> Forgot password?
               </Link>
               <p className="mt-4 text-sm text-slate-600">
-                {messages.auth.noAccount}{' '}
-                <Link to="/register" className="font-bold text-[#01579B] hover:text-[#013d6e]">{messages.auth.signUp}</Link>
+                Don’t have an account?{' '}
+                <Link to="/register" className="font-bold text-[#01579B] hover:text-[#013d6e]">Sign Up</Link>
               </p>
             </div>
           </div>
