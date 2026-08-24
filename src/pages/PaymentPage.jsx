@@ -124,8 +124,6 @@ export default function PaymentPage() {
             price:        String(price),
             currency:     'ETB',
             price_period: ld.listing_type === 'rent' ? 'monthly' : 'total',
-            plan:         plan,   // 'free' | 'boost' | 'premium'
-            status:       plan === 'free' ? 'published' : 'pending_payment',
           })
         })
       )
@@ -139,7 +137,6 @@ export default function PaymentPage() {
             fd.append('listing',          listing.id)
             fd.append('amount',           String(fee))
             fd.append('user',             String(user.id))
-            fd.append('plan',             plan)   // 'boost' | 'premium'
             fd.append('payment_provider', selectedMethod.payment_provider)
             fd.append('payment_method',   selectedMethod.payment_method)
             fd.append('screenshot',       screenshot, screenshot.name)

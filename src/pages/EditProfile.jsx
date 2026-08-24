@@ -80,7 +80,7 @@ export default function EditProfile() {
       await updateProfile({
         name:      name.trim(),
         full_name: name.trim(),
-        email:     email.trim(),
+        ...(email.trim() ? { email: email.trim() } : {}),
         phone:     phone.trim(),
         avatarUrl: hostedAvatarUrl,
       })

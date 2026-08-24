@@ -92,7 +92,11 @@ export function AuthProvider({ children }) {
       const body = {}
       if (profileData.full_name    !== undefined) body.full_name    = profileData.full_name
       if (profileData.name         !== undefined) body.full_name    = profileData.name
-      if (profileData.email        !== undefined) body.email        = profileData.email
+      // Only send email if it's a non-empty string — empty string causes a
+      // unique constraint violation on the backend (accounts_user_email_key)
+      if (profileData.email        !== undefined && String(profileData.email).trim() !== '') {
+        body.email = profileData.email
+      }
       if (profileData.phone        !== undefined) body.phone_number = profileData.phone
       if (profileData.phone_number !== undefined) body.phone_number = profileData.phone_number
       if (profileData.avatarUrl    !== undefined) body.avatar_url   = profileData.avatarUrl
