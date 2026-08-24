@@ -36,6 +36,7 @@ function normalise(l, images, typeMap = {}, locMap = {}) {
     img:         primaryImg?.image_url || l.img || '',
     description: prop.description || l.description || '',
     agent:       l.property?.owner?.full_name   || l.owner_name  || l.agent  || '',
+    agentAvatar: l.property?.owner?.profile?.profile_picture || l.property?.owner?.profile_picture || l.property?.owner?.avatar_url || l.property?.owner?.avatarUrl || l.owner_avatar || null,
     verified:    l.property?.owner?.phone_verified ?? l.is_verified ?? l.verified ?? false,
     agentPhone:  l.property?.owner?.phone_number  || l.owner_phone || l.agentPhone || '',
     ownerId:     l.property?.owner?.id ?? l.owner ?? null,
@@ -355,9 +356,13 @@ export default function PropertyDetail() {
               {/* Agent header */}
               <div className="px-5 py-5 border-b border-ethio-border text-center"
                 style={{ background:'linear-gradient(135deg, #F0F8FF 0%, #ffffff 100%)' }}>
-                <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full text-2xl font-black text-white"
+                <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full text-2xl font-black text-white overflow-hidden"
                   style={{ background:'linear-gradient(135deg, #01579B 0%, #29B6F6 100%)', boxShadow:'0 6px 18px -4px rgba(1,87,155,0.45)' }}>
-                  {property.agent?.[0]?.toUpperCase() ?? 'B'}
+                  {property.agentAvatar ? (
+                    <img src={property.agentAvatar} alt={property.agent} className="h-full w-full object-cover" />
+                  ) : (
+                    property.agent?.[0]?.toUpperCase() ?? 'B'
+                  )}
                 </div>
                 <p className="text-base font-black text-ethio-ink">{property.agent || 'Property Owner'}</p>
                 {property.verified && (

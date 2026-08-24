@@ -86,13 +86,24 @@ export default function Login() {
   const location = useLocation()
   const from     = location.state?.from || null
 
-  const [phone,    setPhone]    = useState('')
+  const passedPhone = location.state?.phone || ''
+  const initialLocalPhone = passedPhone.startsWith('+251') ? passedPhone.slice(4) : passedPhone
+
+  const [phone,    setPhone]    = useState(initialLocalPhone)
   const [password, setPassword] = useState('')
   const [error,    setError]    = useState('')
+  const [success,  setSuccess]  = useState(location.state?.message || location.state?.successMessage || '')
+
+  const isUnverifiedError = error && (
+    error.toLowerCase().includes('verif') ||
+    error.toLowerCase().includes('otp') ||
+    error.toLowerCase().includes('phone number is not verified')
+  )
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
+    setSuccess('')
     if (!phone.trim())    { setError('Phone number is required.'); return }
     if (phone.length < 9) { setError('Enter your full 9-digit local number (e.g. 911 234 567).'); return }
     if (!password.trim()) { setError('Password is required.');     return }
@@ -168,9 +179,27 @@ export default function Login() {
               <p className="mt-2 text-sm text-slate-600">Sign in to continue managing listings, saved homes, and conversations.</p>
             </div>
 
+            {/* Success Banner */}
+            {success && (
+              <div className="mb-4 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm font-medium text-emerald-800">
+                <CheckCircle2 size={16} className="mt-0.5 flex-shrink-0 text-emerald-600" />
+                <span>{success}</span>
+              </div>
+            )}
+
+            {/* Error Banner */}
             {error && (
               <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
-                {error}
+                <p>{error}</p>
+                {isUnverifiedError && (
+                  <Link
+                    to="/verify-otp"
+                    state={{ phone: `+251${phone.trim()}` }}
+                    className="mt-1.5 inline-flex items-center gap-1 text-xs font-bold text-[#01579B] underline hover:text-[#013d6e]"
+                  >
+                    Verify your phone number now <ArrowRight size={12} />
+                  </Link>
+                )}
               </div>
             )}
 

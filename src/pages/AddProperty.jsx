@@ -23,11 +23,11 @@
  */
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Plus, X, ImageIcon, FileText, AlertCircle, MapPin, Camera, ShieldCheck, FileCheck2, Ruler } from 'lucide-react'
+import { ArrowLeft, Plus, X, ImageIcon, FileText, AlertCircle, MapPin, Camera, ShieldCheck, FileCheck2, Ruler, Trash2, CheckCircle2 } from 'lucide-react'
 import Navbar from '../components/Navbar.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import {
-  createProperty, updateProperty, getProperty,
+  createProperty, updateProperty, getProperty, deleteProperty,
   addPropertyImage, deletePropertyImage, getPropertyImages,
   getPropertyTypes, getLocations, getPropertyDocuments, deletePropertyDocument,
 } from '../services/propertyService.js'
@@ -246,6 +246,25 @@ export default function AddProperty() {
   const [selSubCity,      setSelSubCity]      = useState('')
   const [selWoreda,       setSelWoreda]       = useState('')
   const [selNeighborhood,  setSelNeighborhood] = useState('')
+
+  // Delete / Sold / Rented modal state
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false)
+  const [deleteReason,    setDeleteReason]    = useState('sold')
+  const [deleting,        setDeleting]        = useState(false)
+  const [deleteError,     setDeleteError]     = useState('')
+
+  const handleDeleteProperty = async () => {
+    if (!editId) return
+    setDeleting(true)
+    setDeleteError('')
+    try {
+      await deleteProperty(editId)
+      navigate('/profile', { state: { deletedProperty: true, deletedReason: deleteReason } })
+    } catch (err) {
+      setDeleteError(parseDRFError(err) || 'Failed to delete property.')
+      setDeleting(false)
+    }
+  }
 
   useEffect(() => {
     getPropertyTypes().then(setPropTypes).catch(() => {})
@@ -719,6 +738,97 @@ export default function AddProperty() {
             </button>
           </div>
         </form>
+
+        {/* Danger Zone / Remove Property for Sold or Rented properties */}
+        {isEdit && (
+          <div className="mt-8 rounded-[24px] border border-red-200 bg-red-50/60 p-6 sm:p-7 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div>
+                <h3 className="text-base font-bold text-red-900 flex items-center gap-2">
+                  <Trash2 size={17} className="text-red-600" /> Remove or Close Property
+                </h3>
+                <p className="mt-1 text-xs text-red-700/80 leading-relaxed max-w-xl">
+                  Has this property been <strong>sold</strong> or <strong>rented out</strong>? You can remove it to take down its listings and stop incoming messages.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeleteModalOpen(true)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-red-300 bg-white px-5 py-2.5 text-xs font-bold text-red-600 shadow-sm hover:bg-red-600 hover:text-white transition shrink-0">
+                <Trash2 size={14} /> Delete property
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Delete / Sold Confirmation Modal */}
+        {deleteModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
+            <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
+              <div className="w-12 h-12 rounded-2xl bg-red-100 flex items-center justify-center text-red-600 mb-4">
+                <Trash2 size={24} />
+              </div>
+              <h2 className="text-lg font-black text-slate-900 mb-1">Remove Property</h2>
+              <p className="text-xs text-slate-500 mb-4">
+                Choose the reason for removing this property. This action will permanently remove the property record and any associated listings.
+              </p>
+
+              {deleteError && (
+                <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                  {deleteError}
+                </div>
+              )}
+
+              <div className="space-y-2 mb-6">
+                {[
+                  { id: 'sold', label: 'Property Sold', desc: 'Successfully sold to a buyer' },
+                  { id: 'rented', label: 'Property Rented', desc: 'Successfully leased to a tenant' },
+                  { id: 'delete', label: 'No longer available / Delete', desc: 'Remove property completely from platform' },
+                ].map(r => (
+                  <label key={r.id} className="flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition"
+                    style={{
+                      borderColor: deleteReason === r.id ? '#01579B' : '#E2E8F0',
+                      background: deleteReason === r.id ? '#F0F9FF' : '#FFFFFF',
+                    }}>
+                    <input
+                      type="radio"
+                      name="deleteReason"
+                      value={r.id}
+                      checked={deleteReason === r.id}
+                      onChange={() => setDeleteReason(r.id)}
+                      className="text-[#01579B]"
+                    />
+                    <div>
+                      <p className="text-xs font-bold text-slate-900">{r.label}</p>
+                      <p className="text-[11px] text-slate-500">{r.desc}</p>
+                    </div>
+                  </label>
+                ))}
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setDeleteModalOpen(false)}
+                  disabled={deleting}
+                  className="flex-1 rounded-xl border border-slate-200 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDeleteProperty}
+                  disabled={deleting}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-red-600 py-2.5 text-xs font-bold text-white shadow-md shadow-red-500/20 hover:bg-red-700 transition disabled:opacity-50">
+                  {deleting ? (
+                    <><span className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" /> Removing…</>
+                  ) : (
+                    <><Trash2 size={13} /> Confirm &amp; Delete</>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </main>
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </div>

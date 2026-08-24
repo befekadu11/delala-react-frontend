@@ -27,6 +27,7 @@ export const clearTokens = () => {
   localStorage.removeItem('access')
   localStorage.removeItem('refresh')
   localStorage.removeItem('ethiodelala_user')
+  localStorage.removeItem('ethiodelala_avatar')
 }
 
 export const getAccessToken  = () => localStorage.getItem('access')
@@ -130,10 +131,27 @@ api.interceptors.response.use(
 
 // ── DRF error parser — normalise any DRF error shape to a readable string ─────
 export function parseDRFError(err) {
+  const status = err?.response?.status
   const data = err?.response?.data
+
+  if (status === 404) {
+    return 'The requested endpoint was not found (404). Please ensure the backend is running and up to date.'
+  }
+  if (status >= 500) {
+    return 'Server error (500). Please check your backend logs or try again later.'
+  }
+
   if (!data) return err?.message || 'Network error. Please try again.'
-  if (typeof data === 'string') return data
+
+  if (typeof data === 'string') {
+    if (data.trim().startsWith('<') || data.includes('<!DOCTYPE') || data.includes('<html')) {
+      return `Server error (${status || 'unknown'}). Please check backend configuration.`
+    }
+    return data
+  }
   if (data.detail)              return String(data.detail)
+  if (data.error)               return String(data.error)
+  if (data.message)             return String(data.message)
   if (data.non_field_errors)    return data.non_field_errors.join(' ')
 
   // { field: ['msg', ...], field2: [...] } — collect ALL field errors, not just the first

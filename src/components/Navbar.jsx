@@ -83,7 +83,7 @@ export default function Navbar() {
 
   const handleLogout = () => { logout(); setUserOpen(false); navigate('/') }
 
-  const avatarSrc = user?.avatarUrl || user?.avatar_url || localStorage.getItem('ethiodelala_avatar')
+  const avatarSrc = user?.profile_picture || user?.avatarUrl || user?.avatar_url || null
 
   /* ── Mobile drawer inline style constants ── */
   const DRAWER_BG = '#ffffff'

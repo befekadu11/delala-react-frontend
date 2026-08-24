@@ -21,19 +21,19 @@ import { propertyLabel } from '../utils/propertyLabel.js'
 import { useRefetchOnFocus } from '../hooks/useRefetchOnFocus.js'
 
 const VSTATUS = {
-  pending:  { label: 'Pending review', bg:'#FEF9C3', color:'#854D0E', icon: Clock,        desc:'Our team is reviewing your property. This usually takes 1–2 business days.' },
-  verified: { label: 'Verified',       bg:'#DCFCE7', color:'#166534', icon: CheckCircle2, desc:'Your property has been verified. You can now create a listing.' },
-  rejected: { label: 'Rejected',       bg:'#FEE2E2', color:'#991B1B', icon: XCircle,      desc:'Your property was rejected. See the remarks below, correct the issue, and re-submit.' },
+  pending:  { label: 'Pending review', bg:'#FEF9C3', color:'#854D0E', icon: Clock,        desc:'Our team is reviewing your ownership documents. This usually takes 1–2 business days.' },
+  verified: { label: 'Verified',       bg:'#DCFCE7', color:'#166534', icon: CheckCircle2, desc:'Ownership verified! You can now create public listings and receive inquiries.' },
+  rejected: { label: 'Verification Rejected', bg:'#FEE2E2', color:'#991B1B', icon: XCircle, desc:'Verification was rejected by admin. Please review the remarks below, update your ownership document, and re-submit.' },
 }
 
 const LISTING_STATUS = {
-  active:                       { label:'Live',                 bg:'#DCFCE7', color:'#166534' },
-  published:                    { label:'Live',                 bg:'#DCFCE7', color:'#166534' },
-  draft:                        { label:'Draft',                bg:'#FEF9C3', color:'#854D0E' },
-  pending_payment:              { label:'Awaiting payment',     bg:'#FEF9C3', color:'#854D0E' },
-  pending_payment_verification: { label:'Payment under review', bg:'#DBEAFE', color:'#1E40AF' },
-  unpublished:                  { label:'Unpublished',          bg:'#F3F4F6', color:'#6B7280' },
-  rejected:                     { label:'Rejected',             bg:'#FEE2E2', color:'#991B1B' },
+  active:                       { label:'Live',                 bg:'#DCFCE7', color:'#166534', desc:'Listing is published and live on the marketplace. Buyers can contact you directly.' },
+  published:                    { label:'Live',                 bg:'#DCFCE7', color:'#166534', desc:'Listing is published and live on the marketplace. Buyers can contact you directly.' },
+  draft:                        { label:'Draft',                bg:'#FEF9C3', color:'#854D0E', desc:'Draft created. Submit details and pricing to publish your listing.' },
+  pending_payment:              { label:'Awaiting payment',     bg:'#FEF9C3', color:'#854D0E', desc:'Listing requires fee confirmation. Complete payment to activate your boosted listing.' },
+  pending_payment_verification: { label:'Payment under review', bg:'#DBEAFE', color:'#1E40AF', desc:'Payment receipt submitted. Our team is verifying your transaction reference and screenshot.' },
+  unpublished:                  { label:'Unpublished / Hidden', bg:'#F3F4F6', color:'#4B5563', desc:'Listing is hidden from public searches (e.g. paused, marked as rented, or temporarily unavailable).' },
+  rejected:                     { label:'Listing Rejected',     bg:'#FEE2E2', color:'#991B1B', desc:'Listing was rejected by staff. Please check pricing guidelines or payment verification and re-submit.' },
 }
 
 const ALLOWED_ID_TYPES   = ['image/jpeg','image/png','application/pdf']
@@ -155,6 +155,8 @@ export default function UserProfile() {
 
   const [showSubmitBanner, setShowSubmitBanner] = useState(false)
   const [showEditBanner,   setShowEditBanner]   = useState(false)
+  const [showDeleteBanner, setShowDeleteBanner] = useState(false)
+  const [deletedReason,    setDeletedReason]    = useState('')
 
   useEffect(() => {
     if (routeLoc.state?.submittedListing) {
@@ -165,6 +167,12 @@ export default function UserProfile() {
     if (routeLoc.state?.editedProperty) {
       setShowEditBanner(true)
       const t = setTimeout(() => setShowEditBanner(false), 5000)
+      return () => clearTimeout(t)
+    }
+    if (routeLoc.state?.deletedProperty) {
+      setShowDeleteBanner(true)
+      setDeletedReason(routeLoc.state?.deletedReason || '')
+      const t = setTimeout(() => setShowDeleteBanner(false), 6000)
       return () => clearTimeout(t)
     }
   }, [routeLoc.state])
@@ -237,7 +245,7 @@ export default function UserProfile() {
   }
 
   const isAccountVerified = verifyDone || user?.idVerified || user?.phone_verified
-  const avatarSrc = user?.avatarUrl || user?.avatar_url || localStorage.getItem('ethiodelala_avatar')
+  const avatarSrc = user?.profile_picture || user?.avatarUrl || user?.avatar_url || null
 
   const favListings = favorites
     .map(fav => {
@@ -284,6 +292,21 @@ export default function UserProfile() {
               <p className="text-sm font-bold text-green-800">Property updated successfully</p>
             </div>
             <button onClick={()=>setShowEditBanner(false)} style={{ color:'#166534', background:'none', border:'none', cursor:'pointer' }}>
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+      )}
+      {showDeleteBanner && (
+        <div style={{ background:'#FEF2F2', borderBottom:'1px solid #FECACA' }}>
+          <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 size={18} style={{ color:'#DC2626', flexShrink:0 }} />
+              <p className="text-sm font-bold text-red-800">
+                Property removed successfully {deletedReason ? `(${deletedReason === 'sold' ? 'Marked as Sold' : deletedReason === 'rented' ? 'Marked as Rented' : 'Closed'})` : ''}.
+              </p>
+            </div>
+            <button onClick={()=>setShowDeleteBanner(false)} style={{ color:'#DC2626', background:'none', border:'none', cursor:'pointer' }}>
               <X size={16} />
             </button>
           </div>
@@ -485,13 +508,21 @@ export default function UserProfile() {
                             <p className="text-sm font-bold text-ethio-primary">{formatPrice(Number(p.price), p.listing_type)}</p>
                           )}
 
-                          {/* Guidance text */}
+                          {/* Verification Guidance text */}
                           <p className="text-xs text-ethio-muted mt-1.5 leading-relaxed">{vs.desc}</p>
                           {p.verif_status === 'rejected' && p.verif_remarks && (
                             <p className="text-xs mt-2 p-2.5 rounded-card leading-relaxed"
                               style={{ color:'#991B1B', background:'#FEF2F2' }}>
-                              <strong>Remarks:</strong> {p.verif_remarks}
+                              <strong>Rejection Remarks:</strong> {p.verif_remarks}
                             </p>
+                          )}
+
+                          {/* Listing Status Guidance */}
+                          {ls && ls.desc && (
+                            <div className="mt-2 p-2.5 rounded-card text-xs leading-relaxed"
+                              style={{ background: ls.bg, color: ls.color }}>
+                              <strong>{ls.label} Status:</strong> {ls.desc}
+                            </div>
                           )}
                         </div>
                       </div>
@@ -504,7 +535,7 @@ export default function UserProfile() {
                           style={{ padding:'6px 14px', background:'#fff', border:'1.5px solid #D6E8F7', color:'#546E7A' }}
                           onMouseEnter={e=>{e.currentTarget.style.borderColor='rgba(1,87,155,0.3)';e.currentTarget.style.color='#01579B'}}
                           onMouseLeave={e=>{e.currentTarget.style.borderColor='#D6E8F7';e.currentTarget.style.color='#546E7A'}}>
-                          <Pencil size={12} /> Edit
+                          <Pencil size={12} /> Edit &amp; Manage
                         </Link>
 
                         {p.verif_status==='verified' && !p.listing_id && (

@@ -32,9 +32,10 @@ export default function EditProfile() {
   const avatarRef = useRef(null)
 
   const [name,       setName]          = useState(user?.name       || user?.full_name || '')
-  const [email,      setEmail]          = useState(user?.email      || '')
-  const [phone,      setPhone]          = useState(user?.phone      || user?.phone_number || '')
-  const [avatarPrev, setAvatarPrev]     = useState(user?.avatarUrl || localStorage.getItem('ethiodelala_avatar') || null)
+  const [email,      setEmail]         = useState(user?.email      || '')
+  const [phone,      setPhone]         = useState(user?.phone      || user?.phone_number || '')
+  const [address,    setAddress]       = useState(user?.address    || '')
+  const [avatarPrev, setAvatarPrev]     = useState(user?.profile_picture || user?.avatarUrl || null)
   const [avatarFile, setAvatarFile]     = useState(null)   // pending File to upload on save
   const [avatarUploading, setAvatarUploading] = useState(false)
   const [saved,      setSaved]          = useState(false)
@@ -63,7 +64,7 @@ export default function EditProfile() {
     if (!name.trim())  { setError('Full name is required.');    return }
     if (!phone.trim()) { setError('Phone number is required.'); return }
     try {
-      let hostedAvatarUrl = user?.avatarUrl || null
+      let hostedAvatarUrl = user?.profile_picture || user?.avatarUrl || null
 
       // If the user picked a new avatar file, upload it to ImgBB first
       if (avatarFile) {
@@ -73,16 +74,17 @@ export default function EditProfile() {
         // Update the preview to the now-permanent URL
         setAvatarPrev(hostedAvatarUrl)
         setAvatarFile(null)
-        // Persist locally so it survives a reload even if the backend ignores avatar_url
-        localStorage.setItem('ethiodelala_avatar', hostedAvatarUrl)
       }
 
       await updateProfile({
-        name:      name.trim(),
-        full_name: name.trim(),
+        name:            name.trim(),
+        full_name:       name.trim(),
         ...(email.trim() ? { email: email.trim() } : {}),
-        phone:     phone.trim(),
-        avatarUrl: hostedAvatarUrl,
+        phone:           phone.trim(),
+        phone_number:    phone.trim(),
+        avatarUrl:       hostedAvatarUrl,
+        profile_picture: hostedAvatarUrl,
+        address:         address.trim(),
       })
       setSaved(true)
       setTimeout(() => navigate('/profile'), 1200)
@@ -150,9 +152,14 @@ export default function EditProfile() {
                 className="flex-1 rounded-r-xl border border-slate-200 bg-white px-4 py-3 text-sm transition focus:border-sky-500 focus:ring-1 focus:ring-sky-500/20" />
             </div>
           </div>
-          <div className="mb-6">
+          <div className="mb-5">
             <label className="mb-2 block text-sm font-semibold text-slate-700">Email</label>
             <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="your@email.com" 
+              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm transition focus:border-sky-500 focus:ring-1 focus:ring-sky-500/20" />
+          </div>
+          <div className="mb-6">
+            <label className="mb-2 block text-sm font-semibold text-slate-700">Address / City</label>
+            <input type="text" value={address} onChange={e => setAddress(e.target.value)} placeholder="e.g. Bole, Addis Ababa" 
               className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm transition focus:border-sky-500 focus:ring-1 focus:ring-sky-500/20" />
           </div>
 

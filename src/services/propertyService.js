@@ -173,6 +173,10 @@ export const createListing = (body) =>
 export const updateListing = (pk, body) =>
   api.patch(`/api/properties/listings/${pk}/`, body).then(r => r.data)
 
+// DELETE /api/properties/listings/<pk>/   IsAuthenticated
+export const deleteListing = (pk) =>
+  api.delete(`/api/properties/listings/${pk}/`).then(r => r.data)
+
 // ── Payments ──────────────────────────────────────────────────────────────────
 // POST /api/properties/payments/   IsAuthenticated
 // Fields:

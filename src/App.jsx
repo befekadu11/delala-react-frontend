@@ -16,6 +16,7 @@ function ScrollToTop() {
 import Home           from './pages/Home.jsx'
 import Login          from './pages/Login.jsx'
 import Register       from './pages/Register.jsx'
+import VerifyOtp      from './pages/VerifyOtp.jsx'
 import Properties     from './pages/Properties.jsx'
 import PropertyDetail from './pages/PropertyDetail.jsx'
 import ForgotPassword from './pages/ForgotPassword.jsx'
@@ -53,6 +54,7 @@ export default function App() {
           <Route path="/property/:id"    element={<PropertyDetail />} />
           <Route path="/login"           element={<Login />} />
           <Route path="/register"        element={<Register />} />
+          <Route path="/verify-otp"      element={<VerifyOtp />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
 
           {/* ── Authenticated ── */}

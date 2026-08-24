@@ -42,34 +42,42 @@ export default function ConversationsPage() {
 
         const enriched = convList.map(c => {
           const listing = listings.find(l =>
-            String(l.id)===String(c.property_listing) || String(l.id)===String(c.property_listing?.id)
+            String(l.id) === String(c.property_listing) || String(l.id) === String(c.property_listing?.id)
           )
           const convMessages = messages
-            .filter(m=>String(m.conversation)===String(c.id))
-            .sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))
+            .filter(m => String(m.conversation) === String(c.id))
+            .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
           const lastMsg = convMessages[0]
-          const unread  = convMessages.filter(m=>!m.is_read && String(m.sender)!==String(user.id)).length
+          const unread  = convMessages.filter(m => !m.is_read && String(m.sender) !== String(user.id)).length
 
-          const isCustomer   = String(c.customer)===String(user.id)
-          const otherPerson  = isCustomer ? c.owner_name : c.customer_name
-          const propOwner    = listing?.property?.owner || listing?.owner || {}
-          const otherAvatar  = isCustomer
-            ? (c.owner_avatar || propOwner.avatar_url || propOwner.avatarUrl || listing?.owner_avatar || null)
-            : (c.customer_avatar || c.customer?.avatar_url || null)
+          const isCustomer = String(c.customer?.id ?? c.customer) === String(user.id)
+          const propOwner  = listing?.property?.owner || listing?.owner || {}
+          
+          // User-centric resolution
+          const otherPersonName = isCustomer
+            ? (c.owner?.full_name || c.owner_name || propOwner.full_name || 'Property Owner')
+            : (c.customer?.full_name || c.customer_name || 'Interested Buyer')
+
+          const otherPersonRole = isCustomer ? 'Property Owner' : 'Interested Buyer'
+
+          const otherAvatar = isCustomer
+            ? (c.owner?.profile?.profile_picture || c.owner?.profile_picture || c.owner?.avatar_url || c.owner?.avatarUrl || propOwner.profile?.profile_picture || propOwner.profile_picture || propOwner.avatar_url || propOwner.avatarUrl || c.owner_avatar || listing?.owner_avatar || null)
+            : (c.customer?.profile?.profile_picture || c.customer?.profile_picture || c.customer?.avatar_url || c.customer?.avatarUrl || c.customer_avatar || null)
 
           return {
             id:          c.id,
-            listingId:   listing?.id || c.property_listing,
+            listingId:   listing?.id || (typeof c.property_listing === 'object' ? c.property_listing?.id : c.property_listing),
             title:       listing ? propertyLabel(listing, typeMap, locMap) : 'Property',
             img:         listing?.primary_image?.image_url || '',
-            agent:       otherPerson || 'Property owner',
+            otherPersonName,
+            otherPersonRole,
             otherAvatar,
             lastMessage: lastMsg?.content || 'Start a conversation…',
             lastMsgTime: lastMsg?.created_at || c.created_at,
             unread,
-            isMe:        lastMsg ? String(lastMsg.sender)===String(user.id) : false,
+            isMe:        lastMsg ? String(lastMsg.sender) === String(user.id) : false,
           }
-        }).sort((a,b)=>new Date(b.lastMsgTime)-new Date(a.lastMsgTime))
+        }).sort((a, b) => new Date(b.lastMsgTime) - new Date(a.lastMsgTime))
 
         setConvs(enriched)
       })
@@ -89,12 +97,12 @@ export default function ConversationsPage() {
         {/* Header */}
         <div className="mb-8">
           <div className="section-chip mb-3">
-            <Inbox size={11} /> MESSAGES
+            <Inbox size={11} /> DIRECT MESSAGES
           </div>
           <h1 className="text-2xl font-black tracking-tight text-ethio-ink" style={{ letterSpacing:'-0.025em' }}>
-            Your conversations
+            Chats &amp; Conversations
           </h1>
-          <p className="text-sm text-ethio-muted mt-1">All your property chats in one place.</p>
+          <p className="text-sm text-ethio-muted mt-1">Connect directly with buyers and property owners.</p>
         </div>
 
         {/* Loading */}
@@ -132,7 +140,7 @@ export default function ConversationsPage() {
               <MessageSquare size={28} style={{ color:'#01579B' }} />
             </div>
             <p className="text-lg font-bold text-ethio-ink mb-1">No conversations yet</p>
-            <p className="text-sm text-ethio-muted mb-6">Contact a seller from a listing to start chatting.</p>
+            <p className="text-sm text-ethio-muted mb-6">Contact a property owner to start chatting.</p>
             <Link to="/properties"
               className="inline-flex items-center gap-2 rounded-full text-sm font-semibold text-white transition-all hover:-translate-y-px"
               style={{ padding:'10px 20px', background:'linear-gradient(145deg,#0d6da5,#01579B)', boxShadow:'0 4px 14px -4px rgba(1,87,155,0.45)' }}>
@@ -141,22 +149,22 @@ export default function ConversationsPage() {
           </div>
         )}
 
-        {/* Conversation list */}
+        {/* Conversation list — User Centric */}
         {!loading && !error && convs.length > 0 && (
-          <div className="space-y-2">
+          <div className="space-y-3">
             {convs.map(c => (
               <Link key={c.id} to={`/chat/${c.listingId}`}
                 className="flex items-center gap-4 rounded-card-xl border overflow-hidden transition-all duration-200 group"
                 style={{
                   background:'#ffffff',
                   borderColor:'#D6E8F7',
-                  padding:'14px 16px',
+                  padding:'16px',
                   textDecoration:'none',
                   boxShadow:'0 1px 4px rgba(1,87,155,0.05)',
                 }}
                 onMouseEnter={e => {
-                  e.currentTarget.style.borderColor='rgba(1,87,155,0.25)'
-                  e.currentTarget.style.boxShadow='0 4px 16px rgba(1,87,155,0.1)'
+                  e.currentTarget.style.borderColor='rgba(1,87,155,0.3)'
+                  e.currentTarget.style.boxShadow='0 4px 18px rgba(1,87,155,0.1)'
                   e.currentTarget.style.transform='translateY(-1px)'
                 }}
                 onMouseLeave={e => {
@@ -165,41 +173,51 @@ export default function ConversationsPage() {
                   e.currentTarget.style.transform='translateY(0)'
                 }}>
 
-                {/* Property thumbnail */}
-                <div className="rounded-card overflow-hidden shrink-0"
-                  style={{ width:60, height:54, background:'#E3F2FD' }}>
-                  {c.img
-                    ? <img src={c.img} alt="" className="w-full h-full object-cover" />
-                    : <div className="w-full h-full flex items-center justify-center">
-                        <Building2 size={18} style={{ color:'#B3D9F5' }} />
-                      </div>}
+                {/* Participant Avatar */}
+                <div className="relative shrink-0">
+                  <div className="w-13 h-13 rounded-full overflow-hidden flex items-center justify-center text-sm font-black text-white shadow-md"
+                    style={{
+                      width: 52, height: 52,
+                      background: 'linear-gradient(135deg, #01579B 0%, #29B6F6 100%)',
+                      boxShadow: '0 3px 10px -2px rgba(1,87,155,0.35)',
+                    }}>
+                    {c.otherAvatar ? (
+                      <img src={c.otherAvatar} alt={c.otherPersonName} className="w-full h-full object-cover" />
+                    ) : (
+                      c.otherPersonName?.[0]?.toUpperCase() ?? 'U'
+                    )}
+                  </div>
                 </div>
 
                 {/* Content */}
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-start justify-between gap-2 mb-1">
-                    <p className="text-sm font-bold text-ethio-ink truncate leading-tight">{c.title}</p>
-                    <span className="text-[10px] text-ethio-muted shrink-0 mt-0.5 font-medium">{fmtTime(c.lastMsgTime)}</span>
-                  </div>
-
-                  {/* Sender info */}
-                  <div className="flex items-center gap-1.5 mb-1">
-                    <div className="w-4 h-4 rounded-full overflow-hidden shrink-0 flex items-center justify-center text-[8px] font-bold text-white"
-                      style={{ background:'linear-gradient(135deg,#01579B,#29B6F6)' }}>
-                      {c.otherAvatar
-                        ? <img src={c.otherAvatar} alt="" className="w-full h-full object-cover" />
-                        : c.agent?.[0]?.toUpperCase() ?? 'U'}
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <div className="flex items-center gap-2 truncate">
+                      <p className="text-sm font-bold text-ethio-ink truncate">{c.otherPersonName}</p>
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                        style={{
+                          background: c.otherPersonRole === 'Property Owner' ? '#E0F2FE' : '#F1F5F9',
+                          color: c.otherPersonRole === 'Property Owner' ? '#0369A1' : '#475569',
+                        }}>
+                        {c.otherPersonRole}
+                      </span>
                     </div>
-                    <p className="text-xs text-ethio-muted">
-                      <span className="font-semibold text-ethio-ink">{c.agent}</span>
-                    </p>
+                    <span className="text-[11px] text-ethio-muted shrink-0 font-medium">{fmtTime(c.lastMsgTime)}</span>
                   </div>
 
-                  {/* Last message */}
+                  {/* Property context pill */}
+                  <div className="flex items-center gap-1.5 mb-1.5">
+                    <Building2 size={12} style={{ color: '#01579B', flexShrink: 0 }} />
+                    <span className="text-xs font-semibold text-sky-900 truncate">
+                      Re: {c.title}
+                    </span>
+                  </div>
+
+                  {/* Last message preview */}
                   <div className="flex items-center gap-1.5">
-                    {c.isMe && <CheckCheck size={11} style={{ color:'#78909C', flexShrink:0 }} />}
-                    <p className="text-xs text-ethio-muted truncate"
-                      style={{ fontWeight: c.unread > 0 ? 600 : 400, color: c.unread > 0 ? '#0D1B2A' : '#78909C' }}>
+                    {c.isMe && <CheckCheck size={12} style={{ color:'#78909C', flexShrink:0 }} />}
+                    <p className="text-xs truncate"
+                      style={{ fontWeight: c.unread > 0 ? 700 : 400, color: c.unread > 0 ? '#0D1B2A' : '#64748B' }}>
                       {c.lastMessage}
                     </p>
                   </div>
@@ -208,12 +226,12 @@ export default function ConversationsPage() {
                 {/* Unread badge / arrow */}
                 <div className="shrink-0 flex flex-col items-center gap-2">
                   {c.unread > 0 ? (
-                    <span className="inline-flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-black text-white"
+                    <span className="inline-flex items-center justify-center w-6 h-6 rounded-full text-[11px] font-black text-white"
                       style={{ background:'linear-gradient(145deg,#0d6da5,#01579B)', boxShadow:'0 2px 8px -2px rgba(1,87,155,0.5)' }}>
                       {c.unread > 9 ? '9+' : c.unread}
                     </span>
                   ) : (
-                    <ArrowRight size={15} style={{ color:'#B3D9F5', transition:'transform 0.2s' }}
+                    <ArrowRight size={16} style={{ color:'#B3D9F5', transition:'transform 0.2s' }}
                       className="group-hover:translate-x-0.5" />
                   )}
                 </div>

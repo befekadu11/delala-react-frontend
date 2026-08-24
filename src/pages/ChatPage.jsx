@@ -50,9 +50,18 @@ export default function ChatPage() {
   const [sending,   setSending]   = useState(false)
   const [error,     setError]     = useState('')
 
+  const [otherPerson, setOtherPerson] = useState({
+    name:     'Participant',
+    role:     'User',
+    avatar:   null,
+    phone:    '',
+    verified: false,
+  })
+
   const normListing = (l, typeMap={}, locMap={}) => {
     const prop = l.property || {}
     const loc  = (typeof prop.location==='object' ? prop.location : null) || {}
+    const ownerAvatar = prop.owner?.profile?.profile_picture || prop.owner?.profile_picture || prop.owner?.avatar_url || prop.owner?.avatarUrl || l.owner_avatar || null
     const n = {
       ...l,
       listing:     l.listing_type || '',
@@ -60,7 +69,7 @@ export default function ChatPage() {
       loc:         loc.sub_city || loc.neighborhood || locMap[prop.location] || '',
       img:         l.primary_image?.image_url || '',
       agent:       prop.owner?.full_name || l.owner_name || 'Property Owner',
-      agentAvatar: prop.owner?.avatar_url || prop.owner?.avatarUrl || l.owner_avatar || null,
+      agentAvatar: ownerAvatar,
       verified:    prop.owner?.phone_verified ?? l.is_verified ?? false,
       agentPhone:  prop.owner?.phone_number || l.owner_phone || '',
       price:       l.price || 0,
@@ -76,39 +85,76 @@ export default function ChatPage() {
     let cancelled = false
     setLoading(true); setError('')
 
-    Promise.all([getListing(propertyId), getPropertyTypes(), getLocations()])
-      .then(async ([listingData, tData, locData]) => {
+    Promise.all([getListing(propertyId), getPropertyTypes(), getLocations(), getConversations()])
+      .then(async ([listingData, tData, locData, convsData]) => {
         if (cancelled) return
         const typeMap = Object.fromEntries((Array.isArray(tData)?tData:[]).map(t=>[t.id,t.name]))
         const locMap  = Object.fromEntries((Array.isArray(locData)?locData:[]).map(l=>[l.id,l.neighborhood||l.sub_city||'']))
-        setListing(normListing(listingData, typeMap, locMap))
+        const nListing = normListing(listingData, typeMap, locMap)
+        setListing(nListing)
 
-        const listingOwnerId = listingData.owner || listingData.property?.owner
-        if (String(listingOwnerId) === String(user.id)) {
-          setError('You cannot contact yourself — this is your own listing.'); setLoading(false); return
-        }
-        if (listingData.status && listingData.status !== 'published') {
-          setError('This listing is not currently available for messaging.'); setLoading(false); return
-        }
+        const listingOwnerId = listingData.owner || listingData.property?.owner?.id || listingData.property?.owner
+        const isOwner = String(listingOwnerId) === String(user.id)
 
-        const convs = await getConversations()
-        const existing = (Array.isArray(convs)?convs:[]).find(
-          c => String(c.property_listing)===String(propertyId) || String(c.property_listing?.id)===String(propertyId)
+        const convs = Array.isArray(convsData) ? convsData : []
+        const existing = convs.find(
+          c => String(c.property_listing) === String(propertyId) || String(c.property_listing?.id) === String(propertyId)
         )
+
         let cid
-        if (existing) { cid = existing.id }
-        else { const nc = await createConversation({ property_listing: propertyId }); cid = nc.id }
+        if (existing) {
+          cid = existing.id
+          if (isOwner) {
+            const custAvatar = existing.customer?.profile?.profile_picture || existing.customer?.profile_picture || existing.customer?.avatar_url || existing.customer_avatar || null
+            setOtherPerson({
+              name:     existing.customer?.full_name || existing.customer_name || 'Interested Buyer',
+              role:     'Interested Buyer',
+              avatar:   custAvatar,
+              phone:    existing.customer?.phone_number || existing.customer_phone || '',
+              verified: existing.customer?.phone_verified ?? false,
+            })
+          } else {
+            setOtherPerson({
+              name:     nListing.agent,
+              role:     'Property Owner',
+              avatar:   nListing.agentAvatar,
+              phone:    nListing.agentPhone,
+              verified: nListing.verified,
+            })
+          }
+        } else {
+          if (isOwner) {
+            setError('You own this listing and there are no active inquiries on it yet.')
+            setLoading(false)
+            return
+          }
+          if (listingData.status && listingData.status !== 'published') {
+            setError('This listing is not currently available for messaging.')
+            setLoading(false)
+            return
+          }
+          const nc = await createConversation({ property_listing: propertyId })
+          cid = nc.id
+          setOtherPerson({
+            name:     nListing.agent,
+            role:     'Property Owner',
+            avatar:   nListing.agentAvatar,
+            phone:    nListing.agentPhone,
+            verified: nListing.verified,
+          })
+        }
+
         if (cancelled) return
         setConvId(cid)
 
         const allMsgs = await getMessages()
         if (cancelled) return
-        const mine = (Array.isArray(allMsgs)?allMsgs:[])
-          .filter(m=>String(m.conversation)===String(cid))
-          .sort((a,b)=>new Date(a.created_at)-new Date(b.created_at))
+        const mine = (Array.isArray(allMsgs) ? allMsgs : [])
+          .filter(m => String(m.conversation) === String(cid))
+          .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
         setMessages(mine)
-        mine.filter(m=>!m.is_read && String(m.sender)!==String(user.id))
-            .forEach(m=>markMessageRead(m.id).catch(()=>{}))
+        mine.filter(m => !m.is_read && String(m.sender) !== String(user.id))
+            .forEach(m => markMessageRead(m.id).catch(() => {}))
       })
       .catch(err => { if (!cancelled) setError(parseDRFError(err)) })
       .finally(()  => { if (!cancelled) setLoading(false) })
@@ -197,84 +243,89 @@ export default function ChatPage() {
 
       <div className="flex-1 mx-auto w-full max-w-2xl px-4 py-5 sm:px-6 flex flex-col gap-3">
 
-        {/* ── Property bar ── */}
-        <div className="rounded-card-xl border border-ethio-border overflow-hidden"
+        {/* ── User (Participant) Header Card ── */}
+        <div className="rounded-card-xl border border-ethio-border px-4 py-3.5 flex items-center justify-between gap-3"
           style={{ background:'#ffffff', boxShadow:'0 2px 12px rgba(1,87,155,0.07)' }}>
-          <div className="flex items-center gap-3 p-3.5">
-            <Link to={`/property/${listing.id}`}
-              className="flex items-center gap-1.5 rounded-full text-xs font-semibold shrink-0 transition-all"
-              style={{ padding:'7px 12px', background:'#F5FAFF', border:'1.5px solid #D6E8F7', color:'#546E7A', textDecoration:'none' }}
-              onMouseEnter={e=>{e.currentTarget.style.borderColor='rgba(1,87,155,0.3)';e.currentTarget.style.color='#01579B'}}
-              onMouseLeave={e=>{e.currentTarget.style.borderColor='#D6E8F7';e.currentTarget.style.color='#546E7A'}}>
-              <ArrowLeft size={13} /> Back
+          <div className="flex items-center gap-3 min-w-0">
+            <Link to="/conversations"
+              className="flex items-center justify-center rounded-full shrink-0 transition-all"
+              style={{ width:34, height:34, background:'#F5FAFF', border:'1.5px solid #D6E8F7', color:'#546E7A', textDecoration:'none' }}
+              title="Back to all conversations">
+              <ArrowLeft size={16} />
             </Link>
 
-            <div style={{ width:1, height:32, background:'#E3F2FD', flexShrink:0 }} />
-
-            {/* Thumbnail */}
-            <div className="rounded-card overflow-hidden shrink-0"
-              style={{ width:52, height:40, background:'#E3F2FD' }}>
-              {listing.img
-                ? <img src={listing.img} alt="" className="w-full h-full object-cover" />
-                : <Building2 size={20} style={{ color:'#B3D9F5', margin:'10px auto 0', display:'block' }} />}
+            {/* User Avatar */}
+            <div className="relative shrink-0">
+              <div className="w-11 h-11 rounded-full flex items-center justify-center text-white text-base font-black shrink-0 overflow-hidden"
+                style={{ background:'linear-gradient(135deg, #01579B 0%, #29B6F6 100%)', boxShadow:'0 3px 10px -3px rgba(1,87,155,0.4)' }}>
+                {otherPerson.avatar
+                  ? <img src={otherPerson.avatar} alt={otherPerson.name} className="w-full h-full object-cover" />
+                  : otherPerson.name?.[0]?.toUpperCase() ?? 'U'}
+              </div>
+              {otherPerson.verified && (
+                <div className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center border-2 border-white"
+                  style={{ background:'#16A34A' }}>
+                  <ShieldCheck size={10} className="text-white" />
+                </div>
+              )}
             </div>
 
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-bold text-ethio-ink leading-tight truncate">{listing.title}</p>
-              <div className="flex items-center gap-3 mt-0.5">
-                <span className="text-sm font-bold" style={{ color:'#01579B' }}>
-                  {formatPrice(Number(listing.price)||0, listing.listing)}
-                </span>
-                {isRent && <span className="text-xs text-ethio-muted">/mo</span>}
-                {listing.beds > 0 && (
-                  <span className="text-xs text-ethio-muted flex items-center gap-1">
-                    <Bed size={11} style={{ color:'#01579B' }} />{listing.beds}
-                  </span>
-                )}
-                {listing.loc && (
-                  <span className="text-xs text-ethio-muted flex items-center gap-1 hidden sm:flex">
-                    <MapPin size={11} style={{ color:'#01579B' }} />
-                    <span className="truncate max-w-[80px]">{listing.loc}</span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <p className="text-sm font-bold text-ethio-ink truncate">{otherPerson.name}</p>
+                {otherPerson.verified && (
+                  <span className="badge badge-verified flex items-center gap-1 text-[10px] py-0.5">
+                    <ShieldCheck size={10} /> Verified
                   </span>
                 )}
               </div>
+              <p className="text-xs text-ethio-muted font-medium">{otherPerson.role}</p>
             </div>
-
-            {/* Type badge */}
-            <span className="badge shrink-0"
-              style={{ background: isRent ? '#01579B' : '#E07A3E', color:'#fff', display:'inline-flex' }}>
-              {isRent ? 'Rent' : 'Sale'}
-            </span>
-
-            {listing.agentPhone && (
-              <a href={`tel:${listing.agentPhone}`}
-                className="flex items-center justify-center rounded-full shrink-0 transition-all hover:scale-105"
-                style={{ width:36, height:36, background:'#DCFCE7', color:'#166534', textDecoration:'none' }}
-                title={`Call ${listing.agent}`}>
-                <Phone size={15} />
-              </a>
-            )}
           </div>
+
+          {/* Quick Call */}
+          {otherPerson.phone && (
+            <a href={`tel:${otherPerson.phone}`}
+              className="flex items-center justify-center rounded-full shrink-0 transition-all hover:scale-105"
+              style={{ width:38, height:38, background:'#DCFCE7', color:'#166534', textDecoration:'none' }}
+              title={`Call ${otherPerson.name} (${otherPerson.phone})`}>
+              <Phone size={16} />
+            </a>
+          )}
         </div>
 
-        {/* ── Seller info card ── */}
-        <div className="rounded-card-xl border border-ethio-border px-4 py-3.5 flex items-center gap-3"
-          style={{ background:'#ffffff', boxShadow:'0 2px 12px rgba(1,87,155,0.07)' }}>
-          <div className="w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-bold shrink-0 overflow-hidden"
-            style={{ background:'linear-gradient(135deg, #01579B 0%, #29B6F6 100%)', boxShadow:'0 3px 10px -3px rgba(1,87,155,0.4)' }}>
-            {listing.agentAvatar
-              ? <img src={listing.agentAvatar} alt="" className="w-full h-full object-cover" />
-              : listing.agent?.[0]?.toUpperCase() ?? 'S'}
+        {/* ── Attached Property Context Bar ── */}
+        <div className="rounded-card-xl border border-sky-100 overflow-hidden px-3.5 py-2.5 flex items-center gap-3"
+          style={{ background:'linear-gradient(135deg, #F0F9FF 0%, #FFFFFF 100%)', boxShadow:'0 1px 4px rgba(1,87,155,0.04)' }}>
+          {/* Thumbnail */}
+          <div className="rounded-card overflow-hidden shrink-0"
+            style={{ width:44, height:34, background:'#E3F2FD' }}>
+            {listing.img
+              ? <img src={listing.img} alt="" className="w-full h-full object-cover" />
+              : <Building2 size={16} style={{ color:'#B3D9F5', margin:'8px auto 0', display:'block' }} />}
           </div>
-          <div>
-            <p className="text-sm font-bold text-ethio-ink">{listing.agent}</p>
-            <p className="text-xs text-ethio-muted">Property seller</p>
+
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-bold text-slate-800 truncate leading-tight">
+              Re: {listing.title}
+            </p>
+            <div className="flex items-center gap-2 mt-0.5">
+              <span className="text-xs font-bold text-[#01579B]">
+                {formatPrice(Number(listing.price)||0, listing.listing)}
+              </span>
+              {isRent && <span className="text-[10px] text-slate-500">/mo</span>}
+              {listing.loc && (
+                <span className="text-[10px] text-slate-500 flex items-center gap-0.5 truncate">
+                  <MapPin size={10} className="text-sky-600 shrink-0" /> {listing.loc}
+                </span>
+              )}
+            </div>
           </div>
-          {listing.verified && (
-            <span className="ml-auto badge badge-verified flex items-center gap-1">
-              <ShieldCheck size={10} /> Verified
-            </span>
-          )}
+
+          <Link to={`/property/${listing.id}`}
+            className="rounded-full px-2.5 py-1 text-[11px] font-semibold text-sky-700 hover:bg-sky-100/70 transition shrink-0">
+            View listing →
+          </Link>
         </div>
 
         {/* ── Messages ── */}
@@ -293,7 +344,7 @@ export default function ChatPage() {
                 <MessageCircle size={26} style={{ color:'#01579B' }} />
               </div>
               <p className="text-sm font-semibold text-ethio-ink">No messages yet</p>
-              <p className="text-xs text-ethio-muted">Say hello to start the conversation!</p>
+              <p className="text-xs text-ethio-muted">Say hello to start the conversation with {otherPerson.name}!</p>
             </div>
           )}
 
@@ -302,11 +353,11 @@ export default function ChatPage() {
             const prevMsg = messages[idx - 1]
             const showDate = !prevMsg || new Date(msg.created_at).toDateString() !== new Date(prevMsg.created_at).toDateString()
             const senderAvatar = isMe
-              ? (user?.avatarUrl || user?.avatar_url || localStorage.getItem('ethiodelala_avatar'))
-              : (msg.sender_avatar || listing.agentAvatar)
+              ? (user?.profile_picture || user?.avatarUrl || user?.avatar_url || null)
+              : (msg.sender_avatar || otherPerson.avatar || listing.agentAvatar)
             const initial = isMe
               ? (user?.name?.[0]?.toUpperCase() ?? 'U')
-              : (listing.agent?.[0]?.toUpperCase() ?? 'S')
+              : (otherPerson.name?.[0]?.toUpperCase() ?? 'U')
 
             return (
               <div key={msg.id}>
