@@ -9,7 +9,7 @@ import Navbar from '../components/Navbar.jsx'
 import Footer from '../components/Footer.jsx'
 import {
   getListing, getPropertyImages, getPropertyTypes, getLocations,
-  getFavorites, addFavorite, removeFavorite
+  getFavorites, filterOwnFavorites, addFavorite, removeFavorite
 } from '../services/propertyService.js'
 import { parseDRFError } from '../services/api.js'
 import { formatPrice } from '../data/properties.js'
@@ -60,16 +60,16 @@ export default function PropertyDetail() {
   const [favLoading, setFavLoading] = useState(false)
 
   useEffect(() => {
-    if (!isAuthenticated) return
+    if (!isAuthenticated || !user) return
     getFavorites()
       .then(data => {
-        if (!Array.isArray(data)) return
-        const match = data.find(f => String(f.property_listing?.id ?? f.property_listing) === String(id))
+        const mine = filterOwnFavorites(data, user.id)
+        const match = mine.find(f => String(f.property_listing?.id ?? f.property_listing) === String(id))
         if (match) { setIsFav(true); setFavId(match.id) }
         else        { setIsFav(false); setFavId(null) }
       })
       .catch(() => {})
-  }, [id, isAuthenticated])
+  }, [id, isAuthenticated, user])
 
   const handleFavorite = async () => {
     if (!isAuthenticated) { navigate('/login', { state: { from: `/property/${id}` } }); return }
@@ -80,7 +80,7 @@ export default function PropertyDetail() {
         await removeFavorite(favId)
         setIsFav(false); setFavId(null)
       } else {
-        const fav = await addFavorite({ property_listing: id })
+        const fav = await addFavorite({ property_listing: id, user: user?.id })
         setIsFav(true); setFavId(fav.id)
       }
     } catch (err) {

@@ -30,7 +30,7 @@ export default function PropertyCard({
   // eslint-disable-next-line no-unused-vars
   showSave,
 }) {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, user } = useAuth()
   const navigate = useNavigate()
   const [saved,      setSaved]      = useState(isSaved)
   const [localFavId, setLocalFavId] = useState(favId)
@@ -55,7 +55,7 @@ export default function PropertyCard({
         await removeFavorite(prevFavId)
         onSaveToggle?.(property.id, false)
       } else {
-        const fav = await addFavorite({ property_listing: property.id })
+        const fav = await addFavorite({ property_listing: property.id, user: user?.id })
         setLocalFavId(fav.id)
         onSaveToggle?.(property.id, true, fav.id)
       }

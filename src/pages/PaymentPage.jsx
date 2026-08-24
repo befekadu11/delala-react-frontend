@@ -13,6 +13,7 @@ import Navbar from '../components/Navbar.jsx'
 import { createListing, createPayment } from '../services/propertyService.js'
 import { parseDRFError } from '../services/api.js'
 import { propertyLabel as listingTitle } from '../utils/propertyLabel.js'
+import { useAuth } from '../context/AuthContext.jsx'
 
 const PLANS = [
   {
@@ -58,6 +59,7 @@ const onBlur  = e => { e.target.style.borderColor='#D6E8F7'; e.target.style.boxS
 export default function PaymentPage() {
   const navigate  = useNavigate()
   const location  = useLocation()
+  const { user }  = useAuth()
   const selectedProps = location.state?.selectedProps || []
 
   const [plan,           setPlan]           = useState('free')
@@ -116,10 +118,14 @@ export default function PaymentPage() {
           const ld    = listingData[p.id] || {}
           const price = Number(String(ld.price||'').replace(/\D/g,''))
           return createListing({
-            property: p.id, title: listingTitle(p),
-            listing_type: ld.listing_type||'sale',
-            price: String(price), currency:'ETB',
-            price_period: ld.listing_type==='rent' ? 'monthly' : 'total',
+            property:     p.id,
+            title:        listingTitle(p),
+            listing_type: ld.listing_type || 'sale',
+            price:        String(price),
+            currency:     'ETB',
+            price_period: ld.listing_type === 'rent' ? 'monthly' : 'total',
+            plan:         plan,   // 'free' | 'boost' | 'premium'
+            status:       plan === 'free' ? 'published' : 'pending_payment',
           })
         })
       )
@@ -130,11 +136,13 @@ export default function PaymentPage() {
             const price = Number(String(ld.price||'').replace(/\D/g,''))
             const fee   = Math.round(price * selectedPlan.rate)
             const fd    = new FormData()
-            fd.append('listing', listing.id)
-            fd.append('amount',  String(fee))
+            fd.append('listing',          listing.id)
+            fd.append('amount',           String(fee))
+            fd.append('user',             String(user.id))
+            fd.append('plan',             plan)   // 'boost' | 'premium'
             fd.append('payment_provider', selectedMethod.payment_provider)
             fd.append('payment_method',   selectedMethod.payment_method)
-            fd.append('screenshot', screenshot, screenshot.name)
+            fd.append('screenshot',       screenshot, screenshot.name)
             return createPayment(fd)
           })
         )

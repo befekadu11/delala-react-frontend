@@ -81,19 +81,35 @@ export const getListing = (pk) =>
 
 // ── Favorites ────────────────────────────────────────────────────────────────
 // GET /api/properties/favorites/   IsAuthenticated
-// Returns ALL favorites — filter client-side by user
+// ⚠️  Returns ALL favorites for ALL users — the backend has no ?user= filter.
+//     Every caller MUST filter the result down to the current user's own
+//     favorites before using it (see filterOwnFavorites below).
 export const getFavorites = () =>
   api.get('/api/properties/favorites/').then(r => r.data)
 
+// Helper: filter a raw /favorites/ response down to those owned by `userId`.
+// Use this in every place that calls getFavorites().
+export const filterOwnFavorites = (favorites, userId) =>
+  (Array.isArray(favorites) ? favorites : []).filter(
+    (f) => String(f.user?.id ?? f.user) === String(userId)
+  )
+
 // POST /api/properties/favorites/   IsAuthenticated
-// Body: { id, property_listing }
-// ⚠️  The Favorite model uses id = CharField(primary_key=True) — the backend
-//     does NOT auto-generate it, so we must send a unique id from the frontend.
-//     user is set server-side from the auth token — never send it.
+// Body: { property_listing, user }
+// Favorite.id is a DB-generated auto-increment PK — never send an id.
+// ⚠️ WORKAROUND: the backend's FavoriteSerializer currently requires `user`
+//     on the request body instead of setting it server-side from the auth
+//     token. Until the backend is fixed to set it from request.user in
+//     perform_create(), we must pass it explicitly here.
+//     ⚠️ SECURITY: this means a client can currently spoof `user` — fix the
+//     backend serializer (make `user` read_only, set it in perform_create)
+//     and then remove the `user` param below.
+// The model also has a UniqueConstraint(user, property_listing) — POSTing a
+// favorite that already exists for this user returns a 400, not a 500.
 export const addFavorite = (body) =>
   api.post('/api/properties/favorites/', {
-    id:               crypto.randomUUID(),
     property_listing: body.property_listing,
+    user:              body.user,
   }).then(r => r.data)
 
 // DELETE /api/properties/favorites/<pk>/   IsAuthenticated
@@ -159,16 +175,14 @@ export const updateListing = (pk, body) =>
 
 // ── Payments ──────────────────────────────────────────────────────────────────
 // POST /api/properties/payments/   IsAuthenticated
-// Creates a payment record for a listing. Must be multipart/form-data because
-// `screenshot` is an ImageField (file upload), not a URL.
 // Fields:
 //   listing              — FK id of the PropertyListing
 //   amount               — decimal string, ETB amount sent
+//   user                 — FK id of the current user (backend requires it explicitly)
 //   payment_provider     — 'Telebirr' | 'CBE' | 'Awash' etc.
 //   payment_method       — 'Mobile Money' | 'Bank Transfer'
 //   screenshot           — File (image of transfer confirmation)
 //   transaction_reference — optional free-text reference number
-// user is set server-side from the authenticated request — never send it.
 // status defaults to 'pending' — backend controls approval.
 export const createPayment = (formData) =>
   api.post('/api/properties/payments/', formData, {

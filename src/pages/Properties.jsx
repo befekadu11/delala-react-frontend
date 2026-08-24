@@ -7,14 +7,14 @@ import {
 import Navbar from '../components/Navbar.jsx'
 import Footer from '../components/Footer.jsx'
 import PropertyCard from '../components/PropertyCard.jsx'
-import { getListings, getPropertyImages, getPropertyTypes, getLocations, getFavorites } from '../services/propertyService.js'
+import { getListings, getPropertyImages, getPropertyTypes, getLocations, getFavorites, filterOwnFavorites } from '../services/propertyService.js'
 import { parseDRFError } from '../services/api.js'
 import { propertyLabel } from '../utils/propertyLabel.js'
 import { useRefetchOnFocus } from '../hooks/useRefetchOnFocus.js'
 import { useAuth } from '../context/AuthContext.jsx'
 
 export default function Properties() {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, user } = useAuth()
   const [searchParams] = useSearchParams()
   const [activeTab,  setActiveTab]  = useState('sale')
   const [listings,   setListings]   = useState([])
@@ -49,18 +49,18 @@ export default function Properties() {
   }, [])
 
   const fetchFavs = useCallback(() => {
-    if (!isAuthenticated) return
+    if (!isAuthenticated || !user) return
     getFavorites()
       .then(data => {
-        if (!Array.isArray(data)) return
-        const set = new Set(data.map(f => String(f.property_listing?.id ?? f.property_listing)))
+        const mine = filterOwnFavorites(data, user.id)
+        const set = new Set(mine.map(f => String(f.property_listing?.id ?? f.property_listing)))
         const map = {}
-        data.forEach(f => { map[String(f.property_listing?.id ?? f.property_listing)] = f.id })
+        mine.forEach(f => { map[String(f.property_listing?.id ?? f.property_listing)] = f.id })
         setFavSet(set)
         setFavMap(map)
       })
       .catch(() => {})
-  }, [isAuthenticated])
+  }, [isAuthenticated, user])
 
   useEffect(() => { setLoading(true); fetchAll() }, [fetchAll])
   useEffect(() => { fetchFavs() }, [fetchFavs])

@@ -5,7 +5,7 @@ import {
   MapPin, Bed, Bath, Ruler, Heart, Check,
 } from 'lucide-react'
 import { getListings, getPropertyImages, getPropertyTypes, getLocations,
-         addFavorite, removeFavorite, getFavorites, getPayments } from '../../services/propertyService.js'
+         addFavorite, removeFavorite, getFavorites, filterOwnFavorites, getPayments } from '../../services/propertyService.js'
 import { formatPrice } from '../../data/properties.js'
 import { propertyLabel } from '../../utils/propertyLabel.js'
 import { useAuth } from '../../context/AuthContext.jsx'
@@ -208,18 +208,18 @@ export default function FeaturedListings() {
 
   // ── Load saved (favorites) for the current user ──────────────────────────
   const loadFavorites = useCallback(() => {
-    if (!isAuthenticated) return
+    if (!isAuthenticated || !user) return
     getFavorites()
       .then(data => {
-        if (!Array.isArray(data)) return
-        const ids = new Set(data.map(f => String(f.property_listing?.id ?? f.property_listing)))
+        const mine = filterOwnFavorites(data, user.id)
+        const ids = new Set(mine.map(f => String(f.property_listing?.id ?? f.property_listing)))
         setSavedIds(ids)
         const map = {}
-        data.forEach(f => { map[String(f.property_listing?.id ?? f.property_listing)] = f.id })
+        mine.forEach(f => { map[String(f.property_listing?.id ?? f.property_listing)] = f.id })
         setFavMap(map)
       })
       .catch(() => {})
-  }, [isAuthenticated])
+  }, [isAuthenticated, user])
 
   useEffect(() => { loadFavorites() }, [loadFavorites])
 
@@ -242,8 +242,8 @@ export default function FeaturedListings() {
         setSavedIds(prev => { const n = new Set(prev); n.delete(lid); return n })
         setFavMap(prev => { const n = { ...prev }; delete n[lid]; return n })
       } else {
-        // Not saved — add. Backend derives user from auth token.
-        const fav = await addFavorite({ property_listing: listingId })
+        // Not saved — add.
+        const fav = await addFavorite({ property_listing: listingId, user: user?.id })
         setSavedIds(prev => new Set([...prev, lid]))
         setFavMap(prev => ({ ...prev, [lid]: fav.id }))
       }

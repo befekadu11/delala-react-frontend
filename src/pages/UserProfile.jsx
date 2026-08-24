@@ -12,7 +12,7 @@ import Footer from '../components/Footer.jsx'
 import PropertyCard from '../components/PropertyCard.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import {
-  getMyProperties, getListings, getFavorites, getVerifications, getPropertyImages,
+  getMyProperties, getListings, getFavorites, filterOwnFavorites, getVerifications, getPropertyImages,
   getPropertyTypes, getLocations,
 } from '../services/propertyService.js'
 import { parseDRFError } from '../services/api.js'
@@ -210,7 +210,7 @@ export default function UserProfile() {
     if (!user) return
     setFavsLoading(true); setFavsError('')
     getFavorites()
-      .then(data=>setFavorites(Array.isArray(data)?data:[]))
+      .then(data=>setFavorites(filterOwnFavorites(data, user.id)))
       .catch(err=>setFavsError(parseDRFError(err)||'Failed to load saved properties.'))
       .finally(()=>setFavsLoading(false))
   }, [user])
