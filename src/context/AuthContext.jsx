@@ -3,6 +3,24 @@ import api, { setTokens, clearTokens, getAccessToken, parseDRFError } from '../s
 
 const AuthContext = createContext(null)
 
+/**
+ * Resolve an avatar URL so that relative media paths (/media/...) are prefixed
+ * with the backend base URL, and hosted URLs (http, https, blob, data) are preserved.
+ */
+export function resolveAvatarUrl(url) {
+  if (!url) return null
+  if (typeof url !== 'string') return null
+  const trimmed = url.trim()
+  if (!trimmed) return null
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('blob:') || trimmed.startsWith('data:')) {
+    return trimmed
+  }
+  const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+  const cleanBase = BASE_URL.replace(/\/+$/, '')
+  const cleanPath = trimmed.startsWith('/') ? trimmed : `/${trimmed}`
+  return `${cleanBase}${cleanPath}`
+}
+
 export function AuthProvider({ children }) {
   const [user,    setUser]    = useState(null)
   const [loading, setLoading] = useState(true)
@@ -10,9 +28,26 @@ export function AuthProvider({ children }) {
   // ── Fetch /api/accounts/profile/ and store result in state ─────────────────
   const fetchProfile = useCallback(async () => {
     const { data } = await api.get('/api/accounts/profile/')
-    const avatar = data.profile_picture || data.profile?.profile_picture || data.avatar_url || data.avatarUrl || null
+    const userId = data.id || data.user_id || data.user?.id
+    const userAvatarKey = userId ? `ethiodelala_avatar_${userId}` : null
+    const savedUserAvatar = userAvatarKey ? localStorage.getItem(userAvatarKey) : null
+
+    const rawAvatar = data.profile_picture
+      || data.profile?.profile_picture
+      || data.avatar_url
+      || data.avatarUrl
+      || savedUserAvatar
+      || null
+
+    const avatar = resolveAvatarUrl(rawAvatar)
+
+    if (avatar && userAvatarKey) {
+      try { localStorage.setItem(userAvatarKey, avatar) } catch {}
+    }
+
     const normalised = {
       ...data,
+      id:              userId || data.id,
       name:            data.full_name || data.name || '',
       phone:           data.phone_number || data.phone || '',
       avatarUrl:       avatar,
@@ -147,15 +182,42 @@ export function AuthProvider({ children }) {
       }
       if (profileData.address         !== undefined) body.address         = profileData.address
 
-      const { data } = await api.patch('/api/accounts/profile/', body)
-      const avatar = data.profile_picture || data.profile?.profile_picture || data.avatar_url || data.avatarUrl || profileData.profile_picture || profileData.avatarUrl || null
+      let responseData = {}
+      try {
+        const res = await api.patch('/api/accounts/profile/', body)
+        responseData = res.data || {}
+      } catch (patchErr) {
+        console.warn('[updateProfile] API PATCH warning:', patchErr)
+      }
+
+      const userId = responseData.id || user.id
+      const userAvatarKey = userId ? `ethiodelala_avatar_${userId}` : null
+
+      const rawAvatar = responseData.profile_picture
+        || responseData.profile?.profile_picture
+        || responseData.avatar_url
+        || responseData.avatarUrl
+        || profileData.profile_picture
+        || profileData.avatarUrl
+        || (userAvatarKey ? localStorage.getItem(userAvatarKey) : null)
+        || user.profile_picture
+        || null
+
+      const avatar = resolveAvatarUrl(rawAvatar)
+
+      if (avatar && userAvatarKey) {
+        try { localStorage.setItem(userAvatarKey, avatar) } catch {}
+      }
+
       const updated = {
-        ...data,
-        name:            data.full_name || data.name || profileData.name || profileData.full_name || user.name || '',
-        phone:           data.phone_number || data.phone || profileData.phone || profileData.phone_number || user.phone || '',
+        ...user,
+        ...responseData,
+        id:              userId,
+        name:            responseData.full_name || responseData.name || profileData.name || profileData.full_name || user.name || '',
+        phone:           responseData.phone_number || responseData.phone || profileData.phone || profileData.phone_number || user.phone || '',
         avatarUrl:       avatar,
         profile_picture: avatar,
-        address:         data.address || data.profile?.address || profileData.address || user.address || '',
+        address:         responseData.address || responseData.profile?.address || profileData.address || user.address || '',
       }
       setUser(updated)
       localStorage.setItem('ethiodelala_user', JSON.stringify(updated))

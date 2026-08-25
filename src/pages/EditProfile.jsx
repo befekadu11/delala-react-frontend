@@ -1,8 +1,8 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Camera, Check, ArrowLeft, Save } from 'lucide-react'
 import Navbar from '../components/Navbar.jsx'
-import { useAuth } from '../context/AuthContext.jsx'
+import { useAuth, resolveAvatarUrl } from '../context/AuthContext.jsx'
 import { uploadToImgBB } from '../utils/imageUpload.js'
 
 const inp = {
@@ -35,11 +35,23 @@ export default function EditProfile() {
   const [email,      setEmail]         = useState(user?.email      || '')
   const [phone,      setPhone]         = useState(user?.phone      || user?.phone_number || '')
   const [address,    setAddress]       = useState(user?.address    || '')
-  const [avatarPrev, setAvatarPrev]     = useState(user?.profile_picture || user?.avatarUrl || null)
+  const [avatarPrev, setAvatarPrev]     = useState(resolveAvatarUrl(user?.profile_picture || user?.avatarUrl) || null)
   const [avatarFile, setAvatarFile]     = useState(null)   // pending File to upload on save
   const [avatarUploading, setAvatarUploading] = useState(false)
   const [saved,      setSaved]          = useState(false)
   const [error,      setError]          = useState('')
+
+  // Sync user profile fields on load or change
+  useEffect(() => {
+    if (!user) return
+    setName(prev => prev || user.name || user.full_name || '')
+    setPhone(prev => prev || user.phone || user.phone_number || '')
+    if (user.email) setEmail(prev => prev || user.email)
+    if (user.address) setAddress(prev => prev || user.address)
+    if (!avatarFile && (user.profile_picture || user.avatarUrl)) {
+      setAvatarPrev(resolveAvatarUrl(user.profile_picture || user.avatarUrl))
+    }
+  }, [user, avatarFile])
 
   // Show a local preview immediately on file pick, defer actual upload to save time
   const handleAvatar = (e) => {

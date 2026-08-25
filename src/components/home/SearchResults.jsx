@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { CheckCircle2, Bookmark, X, ArrowRight, Bed, User, SearchX, Check, MapPin } from 'lucide-react'
 import { formatPrice } from '../../data/properties.js'
 import { propertyLabel } from '../../utils/propertyLabel.js'
+import PremiumBadge from '../PremiumBadge.jsx'
 
 export default function SearchResults({ results, onClose }) {
   const navigate = useNavigate()
@@ -100,11 +101,12 @@ export default function SearchResults({ results, onClose }) {
                         ? <img src={p.img} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" alt={propertyLabel(p)} loading="lazy" />
                         : <div className="w-full h-full flex items-center justify-center text-ethio-muted text-xs">No photo</div>}
                       {/* Badge */}
-                      <div className="absolute top-2.5 left-2.5">
+                      <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 z-10 flex-wrap">
                         <span className="badge"
                           style={{ background: p.listing === 'rent' ? '#01579B' : '#E07A3E', color:'#fff', fontSize:10 }}>
                           {p.listing === 'rent' ? 'For Rent' : 'For Sale'}
                         </span>
+                        <PremiumBadge property={p} plan={p.plan} />
                       </div>
                     </div>
                     <div className="property-card-body" style={{ padding:'14px 16px' }}>

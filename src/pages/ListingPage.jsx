@@ -14,17 +14,19 @@
  */
 import { useState, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { Pencil, Clock, XCircle, CheckCircle, Lock, BarChart3, ArrowRight, Building2, MapPin, BadgeCheck } from 'lucide-react'
+import { Pencil, Clock, XCircle, CheckCircle, Lock, BarChart3, ArrowRight, Building2, MapPin, BadgeCheck, Zap, Sparkles } from 'lucide-react'
 import Navbar from '../components/Navbar.jsx'
+import PremiumBadge from '../components/PremiumBadge.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { getMyProperties, getListings, getVerifications, getPropertyImages, getPropertyTypes, getLocations } from '../services/propertyService.js'
+import { getListingPlan, isBoosted, isPremiumBoosted } from '../utils/planHelper.js'
 import { parseDRFError } from '../services/api.js'
 import { formatPrice } from '../data/properties.js'
 import { propertyLabel } from '../utils/propertyLabel.js'
 const VS = {
-  pending:  { label: 'Pending review', bg: '#FEF9C3', color: '#854D0E', icon: Clock       },
-  verified: { label: 'Verified',       bg: '#DCFCE7', color: '#166534', icon: CheckCircle  },
-  rejected: { label: 'Rejected',       bg: '#FEE2E2', color: '#991B1B', icon: XCircle      },
+  pending:  { label: 'Pending verification', bg: '#FEF9C3', color: '#854D0E', icon: Clock       },
+  verified: { label: 'Verified',             bg: '#DCFCE7', color: '#166534', icon: CheckCircle  },
+  rejected: { label: 'Rejected',             bg: '#FEE2E2', color: '#991B1B', icon: XCircle      },
 }
 
 // property_type/location come back as bare FK IDs, not expanded objects —
@@ -217,9 +219,12 @@ export default function ListingPage() {
                               <VIcon size={9} /> {vs.label}
                             </span>
                             {p.listing_id && (
-                              <span className="badge" style={{ background:'#DBEAFE', color:'#1D4ED8', fontSize:10 }}>
-                                Already listed
-                              </span>
+                              <div className="inline-flex items-center gap-1.5 flex-wrap">
+                                <PremiumBadge plan={getListingPlan({ id: p.listing_id, property: p.id })} size="sm" />
+                                <span className="badge" style={{ background:'#DBEAFE', color:'#1D4ED8', fontSize:10 }}>
+                                  Already listed
+                                </span>
+                              </div>
                             )}
                             {p.verif_status==='rejected' && p.verif_remarks && (
                               <span className="text-[10px] text-red-600 truncate max-w-[180px]">{p.verif_remarks}</span>
@@ -227,9 +232,27 @@ export default function ListingPage() {
                           </div>
                         </div>
 
-                        {/* Selector */}
+                        {/* Selector or Upgrade Action */}
                         <div className="shrink-0">
-                          {blocked ? (
+                          {p.listing_id ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                navigate('/payment', {
+                                  state: {
+                                    selectedProps: [p],
+                                    isUpgrade: true,
+                                    existingListingId: p.listing_id,
+                                    defaultPlan: isBoosted({ id: p.listing_id, property: p.id }) ? 'premium' : 'boost',
+                                  }
+                                })
+                              }}
+                              className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition cursor-pointer shadow-sm"
+                            >
+                              <Zap size={11} /> Upgrade Plan
+                            </button>
+                          ) : blocked ? (
                             <Link to={`/add-property?edit=${p.id}`} onClick={e=>e.stopPropagation()}
                               className="w-8 h-8 rounded-xl flex items-center justify-center transition-all"
                               style={{ background:'#F5FAFF', border:'1px solid #D6E8F7', color:'#546E7A' }}

@@ -1218,3 +1218,314 @@ footer .reveal.in {
   .logo-side-card-1,
   .logo-side-card-2 { display:none; }
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   PREMIUM UI ENHANCEMENT LAYER
+   Pure visual polish — no layout, structure, or functionality
+   changes. Stays within the existing colour palette.
+═══════════════════════════════════════════════════════════════ */
+
+/* ── Richer body gradient ──────────────────────────────────────
+   Adds a faint noise-like depth layer on top of the existing
+   radial gradients without changing the colours.                */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(41,182,246,0.08), transparent),
+    radial-gradient(ellipse 60% 40% at 100% 80%, rgba(1,87,155,0.05), transparent);
+}
+
+/* ── Property card — richer elevation ─────────────────────────*/
+.property-card {
+  background: #ffffff;
+  border-radius: 22px !important;
+  box-shadow:
+    0 1px 2px rgba(1,87,155,0.04),
+    0 4px 16px -4px rgba(1,87,155,0.10),
+    0 0 0 1px rgba(214,232,247,0.7) !important;
+  transition:
+    box-shadow  320ms cubic-bezier(0.23,1,0.32,1),
+    transform   320ms cubic-bezier(0.23,1,0.32,1),
+    border-color 200ms ease !important;
+}
+.property-card:hover {
+  box-shadow:
+    0 4px 8px rgba(1,87,155,0.05),
+    0 16px 40px -8px rgba(1,87,155,0.18),
+    0 0 0 1.5px rgba(41,182,246,0.22) !important;
+  transform: translateY(-5px) !important;
+}
+.property-card:hover .property-card-image img {
+  transform: scale(1.08) !important;
+}
+
+/* Gradient shimmer on card image hover */
+.property-card .property-card-image::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg,
+    transparent 50%,
+    rgba(13,27,42,0.32) 100%
+  );
+  pointer-events: none;
+  transition: opacity 300ms ease;
+  opacity: 0.6;
+}
+.property-card:hover .property-card-image::after {
+  opacity: 0.9;
+}
+
+/* ── ios-card — more lift & border glow ───────────────────────*/
+.ios-card {
+  border-radius: 22px !important;
+  box-shadow:
+    0 2px 8px rgba(1,87,155,0.06),
+    0 8px 28px -8px rgba(1,87,155,0.14),
+    0 0 0 1px rgba(214,232,247,0.8) !important;
+  transition: box-shadow 320ms cubic-bezier(0.23,1,0.32,1),
+              transform  320ms cubic-bezier(0.23,1,0.32,1) !important;
+}
+.ios-card:hover {
+  box-shadow:
+    0 4px 12px rgba(1,87,155,0.07),
+    0 20px 52px -10px rgba(1,87,155,0.20),
+    0 0 0 1.5px rgba(41,182,246,0.20) !important;
+  transform: translateY(-3px) !important;
+}
+
+/* ── Section chip — gradient border ───────────────────────────*/
+.section-chip {
+  background: linear-gradient(135deg, #E3F2FD 0%, #EBF5FB 100%) !important;
+  border: 1px solid rgba(1,87,155,0.14) !important;
+  box-shadow: 0 2px 8px -4px rgba(1,87,155,0.15),
+              inset 0 1px 0 rgba(255,255,255,0.9) !important;
+  letter-spacing: 0.09em !important;
+}
+
+/* ── Buttons — richer sheen & spring lift ─────────────────────*/
+.btn-ios-primary {
+  box-shadow:
+    0 2px 6px rgba(1,87,155,0.25),
+    0 6px 20px -6px rgba(1,87,155,0.40),
+    inset 0 1px 0 rgba(255,255,255,0.18) !important;
+}
+.btn-ios-primary:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.01) !important;
+  box-shadow:
+    0 4px 12px rgba(1,87,155,0.28),
+    0 12px 32px -8px rgba(1,87,155,0.48),
+    inset 0 1px 0 rgba(255,255,255,0.22) !important;
+}
+.btn-ios-primary:active:not(:disabled) {
+  transform: translateY(0) scale(0.98) !important;
+}
+
+/* ── Navbar header — crisper glass on scroll ──────────────────*/
+.header-shrunk {
+  background: rgba(255,255,255,0.92) !important;
+  backdrop-filter: blur(28px) saturate(200%) !important;
+  box-shadow:
+    0 1px 0 rgba(214,232,247,0.8),
+    0 4px 24px -8px rgba(1,87,155,0.10) !important;
+}
+
+/* ── Glass surfaces — stronger blur ───────────────────────────*/
+.glass {
+  background: rgba(255,255,255,0.78) !important;
+  backdrop-filter: blur(28px) saturate(200%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  border: 1px solid rgba(255,255,255,0.70) !important;
+}
+.glass-dark {
+  background: rgba(1,40,75,0.78) !important;
+  backdrop-filter: blur(28px) saturate(200%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  border: 1px solid rgba(255,255,255,0.10) !important;
+}
+
+/* ── Verified badge — richer gradient ─────────────────────────*/
+.verified-badge {
+  background: linear-gradient(135deg, #01579B 0%, #29B6F6 60%, #54C5F8 100%) !important;
+  box-shadow: 0 3px 12px -2px rgba(41,182,246,0.55),
+              inset 0 1px 0 rgba(255,255,255,0.22) !important;
+}
+
+/* ── Section headings — tighter tracking ─────────────────────*/
+h1, h2, h3 {
+  text-rendering: optimizeLegibility;
+}
+
+/* ── Badge pills — crisper, subtly elevated ──────────────────*/
+.badge {
+  box-shadow: 0 1px 4px -1px rgba(0,0,0,0.12),
+              inset 0 1px 0 rgba(255,255,255,0.15) !important;
+}
+.badge-rent, .badge-sale {
+  box-shadow: 0 2px 8px -2px rgba(0,0,0,0.25),
+              inset 0 1px 0 rgba(255,255,255,0.18) !important;
+}
+.badge-verified {
+  background: linear-gradient(135deg, #DCFCE7 0%, #BBF7D0 100%) !important;
+  box-shadow: 0 1px 4px -1px rgba(22,163,74,0.18) !important;
+}
+
+/* ── Glow-ring hover border — stronger ───────────────────────*/
+.glow-ring::after {
+  background: linear-gradient(135deg,
+    rgba(1,87,155,0.35),
+    rgba(41,182,246,0.35)) !important;
+}
+
+/* ── btn-shine — wider, slower shine arc ─────────────────────*/
+.btn-shine::after {
+  background: linear-gradient(120deg,
+    transparent 20%,
+    rgba(255,255,255,0.35) 50%,
+    transparent 80%) !important;
+  transition: left 0.65s !important;
+}
+
+/* ── Scroll reveal — slightly more vertical travel ───────────*/
+.reveal {
+  transform: translateY(28px) !important;
+  transition: opacity 0.75s cubic-bezier(0.23,1,0.32,1),
+              transform 0.75s cubic-bezier(0.23,1,0.32,1) !important;
+}
+.reveal.in {
+  opacity: 1 !important;
+  transform: translateY(0) !important;
+}
+
+/* ── Depth shadow — slightly deeper ──────────────────────────*/
+.depth-shadow {
+  filter: drop-shadow(0 32px 52px rgba(30,30,30,0.26)) !important;
+}
+
+/* ── Skeleton shimmer — colour-matched ───────────────────────*/
+.skeleton {
+  background: linear-gradient(
+    110deg,
+    #dceef9 8%,
+    #c4e2f5 18%,
+    #dceef9 33%
+  ) !important;
+}
+
+/* ── Footer wave — deeper, richer gradient ───────────────────*/
+.footer-wave {
+  background:
+    radial-gradient(circle at 88% 4%,  rgba(84,197,248,0.22)  0, transparent 26rem),
+    radial-gradient(circle at 12% 62%, rgba(41,182,246,0.12) 0, transparent 30rem),
+    linear-gradient(180deg,
+      #093a5e 0%,
+      #0a4878 24%,
+      #055b8e 52%,
+      #074d7a 76%,
+      #0c2f4c 100%) !important;
+}
+
+/* ── City / neighbourhood cards — richer lift ───────────────*/
+.city-card {
+  border-radius: 20px !important;
+  overflow: hidden;
+  transition: transform 320ms cubic-bezier(0.23,1,0.32,1),
+              box-shadow 320ms cubic-bezier(0.23,1,0.32,1) !important;
+  box-shadow:
+    0 2px 8px rgba(1,87,155,0.08),
+    0 0 0 1px rgba(214,232,247,0.6) !important;
+}
+.city-card:hover {
+  transform: translateY(-5px) scale(1.01) !important;
+  box-shadow:
+    0 8px 32px -6px rgba(1,87,155,0.22),
+    0 0 0 1.5px rgba(41,182,246,0.20) !important;
+}
+
+/* ── Horizontal scroll track ─────────────────────────────────*/
+.scroll-track {
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+}
+.scroll-track > * {
+  scroll-snap-align: start;
+}
+
+/* ── Pill-tab active state — more saturated ─────────────────*/
+.pill-tab.active {
+  background: linear-gradient(145deg, #0d79ba 0%, #01579B 100%) !important;
+  box-shadow:
+    0 6px 20px -6px rgba(1,87,155,0.72),
+    inset 0 1px 0 rgba(255,255,255,0.22) !important;
+}
+
+/* ── Search form shell — floating elevation ─────────────────*/
+.search-form-shell {
+  box-shadow:
+    0 4px 6px rgba(1,87,155,0.04),
+    0 20px 60px -20px rgba(1,87,155,0.28),
+    0 8px 24px -12px rgba(41,182,246,0.16),
+    inset 0 1px 0 rgba(255,255,255,0.95) !important;
+}
+.search-form-shell:hover {
+  box-shadow:
+    0 4px 6px rgba(1,87,155,0.04),
+    0 28px 72px -20px rgba(1,87,155,0.36),
+    0 12px 32px -14px rgba(41,182,246,0.22),
+    inset 0 1px 0 rgba(255,255,255,0.98) !important;
+}
+
+/* ── Testimonial card — inner glow ───────────────────────────*/
+.testimonial-card {
+  background: linear-gradient(145deg, #ffffff 0%, #ecf6ff 100%) !important;
+  box-shadow:
+    0 8px 28px -10px rgba(1,87,155,0.12),
+    0 1px 0 rgba(214,232,247,0.9),
+    inset 0 1px 0 rgba(255,255,255,0.9) !important;
+}
+
+/* ── Stat counters — subtle glow ─────────────────────────────*/
+.stat-num {
+  background: linear-gradient(135deg, #ffffff 0%, #e0f3fe 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  filter: drop-shadow(0 0 12px rgba(41,182,246,0.35));
+}
+
+/* ── Input hover / focus — tighter ring ─────────────────────*/
+.input-ios:focus {
+  border-color: var(--ethio-accent) !important;
+  box-shadow: 0 0 0 3.5px rgba(41,182,246,0.18),
+              0 2px 8px -4px rgba(1,87,155,0.20) !important;
+}
+
+/* ── Hero mesh — slightly deeper darkness ───────────────────*/
+.mesh-gradient-hero {
+  background:
+    radial-gradient(at 20% 30%, rgba(1,87,155,0.62)      0px, transparent 50%),
+    radial-gradient(at 80% 20%, rgba(84,197,248,0.28)    0px, transparent 50%),
+    radial-gradient(at 70% 80%, rgba(41,182,246,0.38)    0px, transparent 50%),
+    radial-gradient(at 10% 90%, rgba(13,27,42,0.75)       0px, transparent 60%),
+    linear-gradient(135deg, #081220 0%, #0D1B2A 50%, #013658 100%) !important;
+}
+
+/* ── Micro-interaction: icon boxes on cards ─────────────────*/
+.ios-card .w-12, .ios-card .w-16 {
+  transition: transform 280ms cubic-bezier(0.34,1.56,0.64,1) !important;
+}
+.ios-card:hover .w-12,
+.ios-card:hover .w-16 {
+  transform: scale(1.12) rotate(-3deg) !important;
+}
+
+/* ── Focus-visible — branded ring ───────────────────────────*/
+:focus-visible {
+  outline: 2.5px solid rgba(41,182,246,0.65) !important;
+  outline-offset: 3px !important;
+  border-radius: 6px !important;
+}

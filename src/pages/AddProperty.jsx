@@ -30,6 +30,7 @@ import {
   createProperty, updateProperty, getProperty, deleteProperty,
   addPropertyImage, deletePropertyImage, getPropertyImages,
   getPropertyTypes, getLocations, getPropertyDocuments, deletePropertyDocument,
+  getDocumentTypes,
 } from '../services/propertyService.js'
 import { parseDRFError } from '../services/api.js'
 import { uploadManyToImgBB } from '../utils/imageUpload.js'
@@ -235,6 +236,14 @@ export default function AddProperty() {
   const [existingImages, setExistingImages] = useState([])
   const [existingDocument, setExistingDocument] = useState(null)
   const [documentType, setDocumentType] = useState('ownership')
+  const [docTypes,     setDocTypes]     = useState([
+    { id: 'ownership',         name: 'Ownership Certificate' },
+    { id: 'title_deed',        name: 'Title Deed' },
+    { id: 'sale_agreement',    name: 'Sales Agreement' },
+    { id: 'power_of_attorney', name: 'Power of Attorney' },
+    { id: 'id_card',           name: 'National / Kebele ID' },
+    { id: 'other',             name: 'Other Official Document' },
+  ])
   const [error,       setError]      = useState('')
   const [saving,      setSaving]     = useState(false)
   const [uploadStep,  setUploadStep] = useState('')
@@ -269,6 +278,9 @@ export default function AddProperty() {
   useEffect(() => {
     getPropertyTypes().then(setPropTypes).catch(() => {})
     getLocations().then(setLocations).catch(() => {})
+    getDocumentTypes().then(dt => {
+      if (Array.isArray(dt) && dt.length > 0) setDocTypes(dt)
+    }).catch(() => {})
   }, [])
 
   // When editing, load existing property data, images, and documents.
@@ -471,6 +483,14 @@ export default function AddProperty() {
         // If a new document WAS picked, send as multipart so the file is included.
         if (docs.length > 0) {
           savedProperty = await updateProperty(editId, fd)
+          try {
+            const resubMap = JSON.parse(localStorage.getItem('ethiodelala_resubmitted_props') || '{}')
+            resubMap[String(editId)] = {
+              status: 'pending',
+              resubmittedAt: new Date().toISOString(),
+            }
+            localStorage.setItem('ethiodelala_resubmitted_props', JSON.stringify(resubMap))
+          } catch {}
         } else {
           // Send only the non-file fields as JSON — avoids triggering the
           // backend's required=True validation on document/document_type
@@ -715,11 +735,11 @@ export default function AddProperty() {
 
           <Field label="Document type">
             <select value={documentType} onChange={e => setDocumentType(e.target.value)} style={inp} onFocus={onF} onBlur={onB}>
-              <option value="ownership">Ownership certificate</option>
-              <option value="title_deed">Title deed</option>
-              <option value="sale_agreement">Sale agreement</option>
-              <option value="id_card">ID card</option>
-              <option value="other">Other</option>
+              {docTypes.map(dt => (
+                <option key={dt.id || dt.value || dt.code || dt.name} value={dt.id || dt.value || dt.code || dt.name}>
+                  {dt.name || dt.label || dt.title || dt.id}
+                </option>
+              ))}
             </select>
           </Field>
           <Field label="Ownership document" required hint="PDF, JPG, or PNG — title deed, owner certificate, etc.">

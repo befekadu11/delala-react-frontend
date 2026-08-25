@@ -10,6 +10,7 @@ import PropertyCard from '../components/PropertyCard.jsx'
 import { getListings, getPropertyImages, getPropertyTypes, getLocations, getFavorites, filterOwnFavorites } from '../services/propertyService.js'
 import { parseDRFError } from '../services/api.js'
 import { propertyLabel } from '../utils/propertyLabel.js'
+import { getListingPlan } from '../utils/planHelper.js'
 import { useRefetchOnFocus } from '../hooks/useRefetchOnFocus.js'
 import { useAuth } from '../context/AuthContext.jsx'
 
@@ -73,6 +74,7 @@ export default function Properties() {
       String(img.property) === String(propId) || String(img.property?.id) === String(propId)
     )
     const primaryImg = myImages.find(img => img.is_primary) || myImages[0]
+    const plan = getListingPlan(l)
     const normalised = {
       ...l,
       listing: l.listing_type || l.listing || '',
@@ -81,6 +83,7 @@ export default function Properties() {
       loc:     l.property?.location?.sub_city || l.property?.location?.neighborhood || locMap[l.property?.location] || locMap[l.property?.location?.id] || l.loc || '',
       img:     primaryImg?.image_url || l.img || '',
       status:  l.status || '',
+      plan:    plan,
     }
     normalised.title = propertyLabel(normalised)
     return normalised
@@ -100,6 +103,13 @@ export default function Properties() {
       if (!p.title?.toLowerCase().includes(q) && !p.loc?.toLowerCase().includes(q)) return false
     }
     return true
+  })
+
+  // Priority ranking: Premium Boosted (score 2) -> Boosted (score 1) -> Free (score 0)
+  filtered.sort((a, b) => {
+    const scoreA = a.plan === 'premium' ? 2 : a.plan === 'boost' ? 1 : 0
+    const scoreB = b.plan === 'premium' ? 2 : b.plan === 'boost' ? 1 : 0
+    return scoreB - scoreA
   })
 
   const TAB_CONFIG = [

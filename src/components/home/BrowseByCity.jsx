@@ -72,8 +72,12 @@ export default function BrowseBySubCity() {
   }, [])
 
   return (
-    <section className="py-16 lg:py-20 bg-white">
-      <div className="max-w-7xl mx-auto px-4 lg:px-6">
+    <section className="py-16 lg:py-20 relative overflow-hidden"
+      style={{ background:'linear-gradient(180deg, #eef6fc 0%, #f8fbff 50%, #ffffff 100%)' }}>
+      {/* Decorative orbs */}
+      <div className="absolute top-1/2 right-0 w-72 h-72 rounded-full pointer-events-none"
+        style={{ background:'radial-gradient(circle, rgba(41,182,246,0.07) 0%, transparent 70%)', transform:'translate(40%,-50%)' }} />
+      <div className="max-w-7xl mx-auto px-4 lg:px-6 relative">
 
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-10 reveal">

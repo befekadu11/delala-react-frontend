@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom'
 import Logo from '../Logo.jsx'
 
 const TRUST_ITEMS = [
-  { icon: ShieldCheck, label: '100% Verified',  sub: 'Every listing checked' },
-  { icon: Users,       label: '12,000+ Users',  sub: 'Active community' },
-  { icon: Star,        label: '4.9 Rating',     sub: 'Avg seller score' },
+  { icon: ShieldCheck, label: '100% Verified',  sub: 'Every listing authenticated' },
+  { icon: Users,       label: '12,000+ Users',  sub: 'Growing community' },
+  { icon: Star,        label: '4.9 Rating',     sub: 'Platform satisfaction' },
 ]
 
 export default function CtaBanner() {
@@ -44,7 +44,7 @@ export default function CtaBanner() {
                 <span className="gradient-text">List it free in 5 min.</span>
               </h2>
               <p className="leading-relaxed mb-8 max-w-md text-sm lg:text-base" style={{ color:'rgba(255,255,255,0.65)' }}>
-                Join thousands of verified sellers already using EthioDelala. Get verified, get inquiries, close deals — all in one place.
+                Join thousands of verified property owners already using EthioDelala. Get verified, receive inquiries, and close deals — all in one place.
               </p>
 
               {/* CTA buttons */}

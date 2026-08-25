@@ -6,7 +6,7 @@ import {
 } from 'lucide-react'
 import Navbar from '../components/Navbar.jsx'
 import Footer from '../components/Footer.jsx'
-import { useAuth } from '../context/AuthContext.jsx'
+import { useAuth, resolveAvatarUrl } from '../context/AuthContext.jsx'
 import { getConversations, getMessages } from '../services/chatService.js'
 import { getListings, getPropertyTypes, getLocations } from '../services/propertyService.js'
 import { parseDRFError } from '../services/api.js'
@@ -32,8 +32,8 @@ export default function ConversationsPage() {
   const load = () => {
     if (!user) return
     setLoading(true); setError('')
-    Promise.all([getConversations(), getListings(), getMessages(), getPropertyTypes(), getLocations()])
-      .then(([convData, listingsData, messagesData, typesData, locsData]) => {
+    Promise.all([getConversations(), getMessages(), getListings(), getPropertyTypes(), getLocations()])
+      .then(([convData, messagesData, listingsData, typesData, locsData]) => {
         const listings = Array.isArray(listingsData)  ? listingsData  : []
         const messages = Array.isArray(messagesData)  ? messagesData  : []
         const convList = Array.isArray(convData)       ? convData      : []
@@ -60,9 +60,16 @@ export default function ConversationsPage() {
 
           const otherPersonRole = isCustomer ? 'Property Owner' : 'Interested Buyer'
 
-          const otherAvatar = isCustomer
-            ? (c.owner?.profile?.profile_picture || c.owner?.profile_picture || c.owner?.avatar_url || c.owner?.avatarUrl || propOwner.profile?.profile_picture || propOwner.profile_picture || propOwner.avatar_url || propOwner.avatarUrl || c.owner_avatar || listing?.owner_avatar || null)
-            : (c.customer?.profile?.profile_picture || c.customer?.profile_picture || c.customer?.avatar_url || c.customer?.avatarUrl || c.customer_avatar || null)
+          const otherUserId = isCustomer
+            ? (c.owner?.id ?? c.owner ?? propOwner.id)
+            : (c.customer?.id ?? c.customer)
+          const savedOtherAvatar = otherUserId ? localStorage.getItem(`ethiodelala_avatar_${otherUserId}`) : null
+
+          const rawOtherAvatar = isCustomer
+            ? (c.owner?.profile?.profile_picture || c.owner?.profile_picture || c.owner?.avatar_url || c.owner?.avatarUrl || propOwner.profile?.profile_picture || propOwner.profile_picture || propOwner.avatar_url || propOwner.avatarUrl || c.owner_avatar || listing?.owner_avatar || savedOtherAvatar || null)
+            : (c.customer?.profile?.profile_picture || c.customer?.profile_picture || c.customer?.avatar_url || c.customer?.avatarUrl || c.customer_avatar || savedOtherAvatar || null)
+
+          const otherAvatar = resolveAvatarUrl(rawOtherAvatar)
 
           return {
             id:          c.id,

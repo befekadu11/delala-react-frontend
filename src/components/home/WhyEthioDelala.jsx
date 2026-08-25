@@ -3,50 +3,53 @@ import { ArrowRight, Check, Users, Tag, Languages, Lock, ShieldCheck, Star } fro
 const FEATURES = [
   {
     icon: ShieldCheck,
-    title: 'Verified Sellers',
-    desc: 'Background-checked, licensed agents. Meet your seller with full confidence.',
+    title: 'Verified Ownership',
+    desc: 'Every listing backed by ownership documents. Transact with complete confidence and zero doubt.',
     color: '#01579B',
     bg: '#E3F2FD',
   },
   {
     icon: Tag,
     title: 'Transparent Pricing',
-    desc: 'Every fee, commission, and charge shown upfront. No surprises at closing.',
+    desc: 'Every fee and charge shown upfront — no hidden costs, no surprises at closing.',
     color: '#0d6da5',
     bg: '#EBF5FB',
   },
   {
     icon: Languages,
     title: 'Multi-language',
-    desc: 'Full support in English, አማርኛ, and Afan Oromo. Speak your language.',
+    desc: 'Full support in English, Amharic, and Afan Oromo. Speak your language.',
     color: '#01579B',
     bg: '#E3F2FD',
   },
   {
     icon: Lock,
-    title: 'Secure Transactions',
-    desc: 'End-to-end online payments and ready buy and rent properties.',
+    title: 'Secure Platform',
+    desc: 'End-to-end verified listings, direct owner contact, and secure online communication.',
     color: '#0d6da5',
     bg: '#EBF5FB',
   },
 ]
 
 const POINTS = [
-  { title: '4-Level Verification',  sub: 'Phone, ID, ownership docs — every layer checked.' },
-  { title: 'Transparent Pricing',   sub: 'No hidden fees. Clear commission shown upfront.' },
-  { title: 'Remote Buying',         sub: 'Photo and video tours. Buy from anywhere.' },
-  { title: 'Trusted by Thousands',  sub: '12,000+ listings, 2,400+ verified sellers.' },
+  { title: '4-Level Verification',  sub: 'Phone, ID, and ownership docs — every layer independently checked.' },
+  { title: 'Transparent Pricing',   sub: 'No hidden fees. All costs visible before you commit.' },
+  { title: 'Remote Browsing',       sub: 'Photo and video tours. Explore properties from anywhere.' },
+  { title: 'Trusted by Thousands',  sub: '12,000+ listings, 2,400+ verified property owners.' },
 ]
 
 export default function WhyEthioDelala() {
   return (
-    <section id="why-ethiodelala" className="py-20 lg:py-28 bg-white relative overflow-hidden">
+    <section id="why-ethiodelala" className="py-20 lg:py-28 relative overflow-hidden"
+      style={{ background:'linear-gradient(180deg, #ffffff 0%, #f5faff 40%, #eef6fc 100%)' }}>
       {/* Background decoration */}
       <div className="absolute inset-0 pointer-events-none">
-        <div className="absolute top-0 right-0 w-96 h-96 rounded-full opacity-30"
-          style={{ background:'radial-gradient(circle, rgba(41,182,246,0.12) 0%, transparent 70%)', transform:'translate(30%, -30%)' }} />
-        <div className="absolute bottom-0 left-0 w-80 h-80 rounded-full opacity-20"
-          style={{ background:'radial-gradient(circle, rgba(1,87,155,0.1) 0%, transparent 70%)', transform:'translate(-30%, 30%)' }} />
+        <div className="absolute top-0 right-0 w-96 h-96 rounded-full opacity-40"
+          style={{ background:'radial-gradient(circle, rgba(41,182,246,0.14) 0%, transparent 70%)', transform:'translate(30%, -30%)' }} />
+        <div className="absolute bottom-0 left-0 w-80 h-80 rounded-full opacity-25"
+          style={{ background:'radial-gradient(circle, rgba(1,87,155,0.12) 0%, transparent 70%)', transform:'translate(-30%, 30%)' }} />
+        <div className="absolute top-1/2 left-1/2 w-64 h-64 rounded-full opacity-20"
+          style={{ background:'radial-gradient(circle, rgba(41,182,246,0.08) 0%, transparent 70%)', transform:'translate(-50%,-50%)' }} />
       </div>
 
       <div className="max-w-7xl mx-auto px-4 lg:px-6 relative">
@@ -62,7 +65,7 @@ export default function WhyEthioDelala() {
               <span className="gradient-text-primary">a complete trust system</span>
             </h2>
             <p className="text-ethio-muted leading-relaxed mb-8 max-w-md">
-              We built EthioDelala to solve the most painful parts of renting or buying property in Ethiopia. No more fraud, ghost agents, or surprise fees.
+              We built EthioDelala to solve the most painful parts of renting or buying property in Ethiopia. No more fraud, unverified listings, or hidden fees.
             </p>
 
             <div className="space-y-4 mb-8">

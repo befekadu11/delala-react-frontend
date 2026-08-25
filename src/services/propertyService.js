@@ -30,6 +30,20 @@ export const getLocations = () =>
   fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/api/properties/locations/`)
     .then(r => r.json())
 
+// ── Document Types ───────────────────────────────────────────────────────────
+// GET /api/properties/document-types/ or standard backend choices
+export const getDocumentTypes = () =>
+  fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/api/properties/document-types/`)
+    .then(r => r.ok ? r.json() : Promise.reject())
+    .catch(() => [
+      { id: 'ownership', name: 'Ownership Certificate' },
+      { id: 'title_deed', name: 'Title Deed' },
+      { id: 'sale_agreement', name: 'Sales Agreement' },
+      { id: 'power_of_attorney', name: 'Power of Attorney' },
+      { id: 'id_card', name: 'National / Kebele ID' },
+      { id: 'other', name: 'Other Official Document' },
+    ])
+
 // ── Properties (auth required) ───────────────────────────────────────────────
 // POST /api/properties/properties/   IsAuthenticated
 // The backend creates Property + PropertyDocument + PropertyVerification atomically.

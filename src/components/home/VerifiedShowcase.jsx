@@ -38,7 +38,7 @@ export default function VerifiedShowcase() {
                 <span className="gradient-text-primary">independently verified</span>
               </h2>
               <p className="text-sm text-ethio-muted leading-relaxed mb-5">
-                From ownership documents to agent ID checks — we don't list what we haven't verified. That's our promise to every buyer and renter.
+                From ownership documents to identity verification — we don't list what we haven't verified. That's our promise to every buyer and renter.
               </p>
               <a href="#how-it-works"
                 className="inline-flex items-center gap-1.5 text-sm font-semibold text-ethio-primary hover:gap-2.5 transition-all duration-200">

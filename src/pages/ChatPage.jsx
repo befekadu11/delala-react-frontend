@@ -5,7 +5,7 @@ import {
   MapPin, Bed, Bath, ShieldCheck, Building2,
 } from 'lucide-react'
 import Navbar from '../components/Navbar.jsx'
-import { useAuth } from '../context/AuthContext.jsx'
+import { useAuth, resolveAvatarUrl } from '../context/AuthContext.jsx'
 import { getListing, getPropertyTypes, getLocations } from '../services/propertyService.js'
 import {
   getConversations, createConversation,
@@ -61,7 +61,11 @@ export default function ChatPage() {
   const normListing = (l, typeMap={}, locMap={}) => {
     const prop = l.property || {}
     const loc  = (typeof prop.location==='object' ? prop.location : null) || {}
-    const ownerAvatar = prop.owner?.profile?.profile_picture || prop.owner?.profile_picture || prop.owner?.avatar_url || prop.owner?.avatarUrl || l.owner_avatar || null
+    const ownerId = prop.owner?.id ?? prop.owner ?? l.ownerId ?? l.owner
+    const savedOwnerAvatar = ownerId ? localStorage.getItem(`ethiodelala_avatar_${ownerId}`) : null
+    const rawOwnerAvatar = prop.owner?.profile?.profile_picture || prop.owner?.profile_picture || prop.owner?.avatar_url || prop.owner?.avatarUrl || l.owner_avatar || savedOwnerAvatar || null
+    const ownerAvatar = resolveAvatarUrl(rawOwnerAvatar)
+
     const n = {
       ...l,
       listing:     l.listing_type || '',
@@ -105,11 +109,13 @@ export default function ChatPage() {
         if (existing) {
           cid = existing.id
           if (isOwner) {
-            const custAvatar = existing.customer?.profile?.profile_picture || existing.customer?.profile_picture || existing.customer?.avatar_url || existing.customer_avatar || null
+            const custId = existing.customer?.id ?? existing.customer
+            const savedCustAvatar = custId ? localStorage.getItem(`ethiodelala_avatar_${custId}`) : null
+            const rawCustAvatar = existing.customer?.profile?.profile_picture || existing.customer?.profile_picture || existing.customer?.avatar_url || existing.customer_avatar || savedCustAvatar || null
             setOtherPerson({
               name:     existing.customer?.full_name || existing.customer_name || 'Interested Buyer',
               role:     'Interested Buyer',
-              avatar:   custAvatar,
+              avatar:   resolveAvatarUrl(rawCustAvatar),
               phone:    existing.customer?.phone_number || existing.customer_phone || '',
               verified: existing.customer?.phone_verified ?? false,
             })
@@ -117,7 +123,7 @@ export default function ChatPage() {
             setOtherPerson({
               name:     nListing.agent,
               role:     'Property Owner',
-              avatar:   nListing.agentAvatar,
+              avatar:   resolveAvatarUrl(nListing.agentAvatar),
               phone:    nListing.agentPhone,
               verified: nListing.verified,
             })
@@ -353,8 +359,8 @@ export default function ChatPage() {
             const prevMsg = messages[idx - 1]
             const showDate = !prevMsg || new Date(msg.created_at).toDateString() !== new Date(prevMsg.created_at).toDateString()
             const senderAvatar = isMe
-              ? (user?.profile_picture || user?.avatarUrl || user?.avatar_url || null)
-              : (msg.sender_avatar || otherPerson.avatar || listing.agentAvatar)
+              ? resolveAvatarUrl(user?.profile_picture || user?.avatarUrl || user?.avatar_url)
+              : resolveAvatarUrl(msg.sender_avatar || otherPerson.avatar || listing.agentAvatar)
             const initial = isMe
               ? (user?.name?.[0]?.toUpperCase() ?? 'U')
               : (otherPerson.name?.[0]?.toUpperCase() ?? 'U')

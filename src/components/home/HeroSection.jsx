@@ -69,11 +69,11 @@ export default function HeroSection() {
               </span>
             </h1>
             <p className="text-lg lg:text-xl text-white/70 max-w-xl mb-8 leading-relaxed">
-              Find, rent, or buy <span className="text-white font-medium">verified properties</span> — with brokers you can actually trust. ID-checked agents, escrow-ready payments, multilingual support.
+              Find, rent, or buy <span className="text-white font-medium">verified properties</span> — with full ownership documentation, transparent pricing, and multilingual support.
             </p>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
               <div className="flex items-center gap-2"><ShieldCheck size={16} className="text-ethio-accent" /><span className="text-white/80">100% Verified listings</span></div>
-              <div className="flex items-center gap-2"><BadgeCheck size={16} className="text-ethio-accent" /><span className="text-white/80">ID-checked owners</span></div>
+              <div className="flex items-center gap-2"><BadgeCheck size={16} className="text-ethio-accent" /><span className="text-white/80">ID-verified owners</span></div>
             </div>
           </div>
 
@@ -122,9 +122,9 @@ export default function HeroSection() {
                 </div>
               </div>
 
-              {/* Agent card */}
+              {/* Owner / Verified Seller card */}
               <div className="tilt-card hero-card-2 absolute bottom-8 left-0 w-60 glass rounded-2xl p-4 z-30 depth-shadow" onMouseMove={handleTilt} onMouseLeave={handleTiltLeave}>
-                <div className="absolute -top-2 -right-2 z-10 px-2 py-0.5 bg-ethio-accent text-ethio-ink text-[9px] font-extrabold rounded-full shadow-md tracking-wide">TOP SELLER</div>
+                <div className="absolute -top-2 -right-2 z-10 px-2 py-0.5 bg-ethio-accent text-ethio-ink text-[9px] font-extrabold rounded-full shadow-md tracking-wide">VERIFIED OWNER</div>
                 <div className="flex items-center gap-3">
                   <div className="relative">
                     <div className="w-14 h-14 rounded-full overflow-hidden ring-[3px] ring-ethio-accent shadow-lg">
@@ -134,7 +134,7 @@ export default function HeroSection() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="font-semibold text-sm text-ethio-ink truncate">Selam Tesfaye</div>
-                    <div className="text-[10px] text-ethio-muted truncate">ED-2847</div>
+                    <div className="text-[10px] text-ethio-muted truncate">Property Owner</div>
                     <div className="flex items-center gap-0.5 mt-0.5">
                       {[...Array(5)].map((_, i) => <Star key={i} size={10} className="text-ethio-accent fill-current" />)}
                       <span className="text-[10px] text-ethio-muted ml-1">5.0 · 128 reviews</span>

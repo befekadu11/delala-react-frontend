@@ -13,9 +13,11 @@ import {
 } from '../services/propertyService.js'
 import { parseDRFError } from '../services/api.js'
 import { formatPrice } from '../data/properties.js'
-import { useAuth } from '../context/AuthContext.jsx'
+import { useAuth, resolveAvatarUrl } from '../context/AuthContext.jsx'
 import { propertyLabel } from '../utils/propertyLabel.js'
 import { useRefetchOnFocus } from '../hooks/useRefetchOnFocus.js'
+import { getListingPlan } from '../utils/planHelper.js'
+import PremiumBadge from '../components/PremiumBadge.jsx'
 
 function normalise(l, images, typeMap = {}, locMap = {}) {
   const prop = l.property || {}
@@ -25,6 +27,18 @@ function normalise(l, images, typeMap = {}, locMap = {}) {
     String(img.property) === String(propId) || String(img.property?.id) === String(propId)
   )
   const primaryImg = myImages.find(img => img.is_primary) || myImages[0]
+  const plan = getListingPlan(l)
+
+  const ownerId = prop.owner?.id ?? prop.owner ?? l.ownerId ?? l.owner
+  const savedOwnerAvatar = ownerId ? localStorage.getItem(`ethiodelala_avatar_${ownerId}`) : null
+  const rawAgentAvatar = prop.owner?.profile?.profile_picture
+    || prop.owner?.profile_picture
+    || prop.owner?.avatar_url
+    || prop.owner?.avatarUrl
+    || l.owner_avatar
+    || savedOwnerAvatar
+    || null
+
   const normalised = {
     ...l,
     listing:     l.listing_type  || l.listing  || '',
@@ -35,11 +49,12 @@ function normalise(l, images, typeMap = {}, locMap = {}) {
     area:        prop.area_sqm   ?? l.area   ?? 0,
     img:         primaryImg?.image_url || l.img || '',
     description: prop.description || l.description || '',
-    agent:       l.property?.owner?.full_name   || l.owner_name  || l.agent  || '',
-    agentAvatar: l.property?.owner?.profile?.profile_picture || l.property?.owner?.profile_picture || l.property?.owner?.avatar_url || l.property?.owner?.avatarUrl || l.owner_avatar || null,
-    verified:    l.property?.owner?.phone_verified ?? l.is_verified ?? l.verified ?? false,
-    agentPhone:  l.property?.owner?.phone_number  || l.owner_phone || l.agentPhone || '',
-    ownerId:     l.property?.owner?.id ?? l.owner ?? null,
+    agent:       prop.owner?.full_name || l.owner_name || l.owner || l.agent || 'Property Owner',
+    agentAvatar: resolveAvatarUrl(rawAgentAvatar),
+    verified:    prop.owner?.phone_verified ?? l.is_verified ?? l.verified ?? false,
+    agentPhone:  prop.owner?.phone_number || l.owner_phone || l.agentPhone || '',
+    ownerId:     ownerId,
+    plan:        plan,
   }
   normalised.title = propertyLabel(normalised)
   return normalised
@@ -200,14 +215,15 @@ export default function PropertyDetail() {
           <div className="rounded-card-xl overflow-hidden relative"
             style={{ boxShadow:'0 4px 20px rgba(1,87,155,0.1)' }}>
             <div className="relative aspect-[4/3] overflow-hidden">
-              {/* Listing badge */}
-              <div className="absolute top-3 left-3 z-10">
+              {/* Listing badges */}
+              <div className="absolute top-3 left-3 z-10 flex items-center gap-1.5 flex-wrap">
                 <span className="badge" style={{
                   background: isRent ? '#01579B' : '#E07A3E', color:'#fff',
                   boxShadow: isRent ? '0 2px 8px rgba(1,87,155,0.45)' : '0 2px 8px rgba(224,122,62,0.45)',
                 }}>
                   {isRent ? 'For Rent' : 'For Sale'}
                 </span>
+                <PremiumBadge property={property} plan={property.plan} />
               </div>
               {galleryImgs.length > 0 ? (
                 <img src={galleryImgs[activeImg]?.image_url} alt={property.title}
@@ -353,7 +369,7 @@ export default function PropertyDetail() {
                 background:'#ffffff', borderColor:'#D6E8F7',
                 boxShadow:'0 8px 32px -8px rgba(1,87,155,0.18), 0 2px 8px rgba(1,87,155,0.06)',
               }}>
-              {/* Agent header */}
+              {/* Owner header */}
               <div className="px-5 py-5 border-b border-ethio-border text-center"
                 style={{ background:'linear-gradient(135deg, #F0F8FF 0%, #ffffff 100%)' }}>
                 <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full text-2xl font-black text-white overflow-hidden"
@@ -361,7 +377,7 @@ export default function PropertyDetail() {
                   {property.agentAvatar ? (
                     <img src={property.agentAvatar} alt={property.agent} className="h-full w-full object-cover" />
                   ) : (
-                    property.agent?.[0]?.toUpperCase() ?? 'B'
+                    property.agent?.[0]?.toUpperCase() ?? 'O'
                   )}
                 </div>
                 <p className="text-base font-black text-ethio-ink">{property.agent || 'Property Owner'}</p>

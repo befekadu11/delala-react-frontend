@@ -7,7 +7,7 @@ import {
   Home, Building2, Sparkles, Info, Mail, BriefcaseBusiness,
   LifeBuoy, PhoneCall, Heart, Settings, Bell
 } from 'lucide-react'
-import { useAuth } from '../context/AuthContext.jsx'
+import { useAuth, resolveAvatarUrl } from '../context/AuthContext.jsx'
 import Logo from './Logo.jsx'
 
 const NAV_LINKS = [
@@ -83,7 +83,7 @@ export default function Navbar() {
 
   const handleLogout = () => { logout(); setUserOpen(false); navigate('/') }
 
-  const avatarSrc = user?.profile_picture || user?.avatarUrl || user?.avatar_url || null
+  const avatarSrc = resolveAvatarUrl(user?.profile_picture || user?.avatarUrl || user?.avatar_url) || null
 
   /* ── Mobile drawer inline style constants ── */
   const DRAWER_BG = '#ffffff'
@@ -131,12 +131,12 @@ export default function Navbar() {
               onMouseLeave={e => e.currentTarget.style.color='rgba(255,255,255,0.6)'}>
               <LifeBuoy size={12} /> Help Center
             </a>
-            <a href="#agents"
+            <a href="#list-property"
               className="hidden items-center gap-1.5 sm:inline-flex text-xs transition-colors"
               style={{ color:'rgba(255,255,255,0.6)' }}
               onMouseEnter={e => e.currentTarget.style.color='#fff'}
               onMouseLeave={e => e.currentTarget.style.color='rgba(255,255,255,0.6)'}>
-              <BriefcaseBusiness size={12} /> For Agents
+              <BriefcaseBusiness size={12} /> List Property
             </a>
           </div>
         </div>

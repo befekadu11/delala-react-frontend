@@ -1,7 +1,7 @@
 import { useRef, useState, useEffect, useCallback } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
-  Sparkles, Zap, Star, ChevronLeft, ChevronRight, ArrowRight,
+  Sparkles, ChevronLeft, ChevronRight, ArrowRight,
   MapPin, Bed, Bath, Ruler, Heart, Check,
 } from 'lucide-react'
 import { getListings, getPropertyImages, getPropertyTypes, getLocations,
@@ -9,12 +9,11 @@ import { getListings, getPropertyImages, getPropertyTypes, getLocations,
 import { formatPrice } from '../../data/properties.js'
 import { propertyLabel } from '../../utils/propertyLabel.js'
 import { useAuth } from '../../context/AuthContext.jsx'
+import { getListingPlan, isBoosted, isPremiumBoosted } from '../../utils/planHelper.js'
+import PremiumBadge from '../PremiumBadge.jsx'
 
 // ── Normalise a listing into display shape ────────────────────────────────────
-// Images are matched by property id. property_type / location come as nested
-// objects (from ListingPropertySerializer) so we read .name / .neighborhood
-// directly, with typeMap/locMap as fallbacks for bare-id responses.
-function normalise(l, images, typeMap = {}, locMap = {}) {
+function normalise(l, images, typeMap = {}, locMap = {}, payments = []) {
   const prop   = (typeof l.property === 'object' && l.property) ? l.property : {}
   const loc    = (typeof prop.location === 'object' && prop.location) ? prop.location : {}
   const propId = prop.id ?? l.property
@@ -24,6 +23,8 @@ function normalise(l, images, typeMap = {}, locMap = {}) {
     String(img.property?.id) === String(propId)
   )
   const primaryImg = myImages.find(img => img.is_primary) || myImages[0]
+
+  const plan = getListingPlan(l, payments)
 
   const normalised = {
     ...l,
@@ -42,21 +43,15 @@ function normalise(l, images, typeMap = {}, locMap = {}) {
     agentPhone: prop.owner?.phone_number   || l.owner_phone || '',
     status:     l.status || 'published',
     price:      Number(l.price) || 0,
-    // boosted flag — set later when payments are loaded
-    boosted:    false,
+    plan:       plan,
+    boosted:    plan === 'boost' || plan === 'premium',
   }
   normalised.title = propertyLabel(normalised)
   return normalised
 }
 
-// ── Plan badge config ─────────────────────────────────────────────────────────
-const PLAN_BADGE = {
-  boost:   { label: 'Boost',   icon: <Zap  size={11} />, bg: '#01579B', text: '#fff' },
-  premium: { label: 'Premium', icon: <Star size={11} />, bg: '#7C3AED', text: '#fff' },
-}
-
 // ── Listing card (defined at module level — never remount on parent re-render) ─
-function ListingCard({ p, showBadge, savedIds, savingId, onSave }) {
+function ListingCard({ p, savedIds, savingId, onSave }) {
   const isSaved  = savedIds.has(String(p.id))
   const isSaving = savingId === p.id
 
@@ -73,16 +68,8 @@ function ListingCard({ p, showBadge, savedIds, savingId, onSave }) {
           <div className="absolute inset-0 pointer-events-none"
             style={{ background:'linear-gradient(to top, rgba(13,27,42,0.25) 0%, transparent 60%)' }} />
 
-          {/* Plan badge */}
-          {showBadge && PLAN_BADGE[p.plan] && (
-            <div className="absolute top-3 left-14 flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold"
-              style={{ background: PLAN_BADGE[p.plan].bg, color: PLAN_BADGE[p.plan].text, boxShadow:'0 2px 8px rgba(0,0,0,0.15)' }}>
-              {PLAN_BADGE[p.plan].icon} {PLAN_BADGE[p.plan].label}
-            </div>
-          )}
-
-          {/* Listing type badge */}
-          <div className="absolute top-3 left-3">
+          {/* Badges container */}
+          <div className="absolute top-3 left-3 flex items-center gap-1.5 z-10 flex-wrap">
             <span className="badge" style={{
               background: p.listing === 'rent' ? '#01579B' : '#E07A3E',
               color:'#fff',
@@ -90,6 +77,7 @@ function ListingCard({ p, showBadge, savedIds, savingId, onSave }) {
             }}>
               {p.listing === 'rent' ? 'For Rent' : 'For Sale'}
             </span>
+            <PremiumBadge property={p} plan={p.plan} />
           </div>
 
           {/* Verified badge */}
@@ -194,7 +182,6 @@ export default function FeaturedListings() {
   }, [])
 
   // ── Load payments to know which listings are boosted ─────────────────────
-  // Only attempt this when authenticated — payments endpoint requires auth.
   useEffect(() => {
     if (!isAuthenticated) return
     getPayments()
@@ -202,6 +189,10 @@ export default function FeaturedListings() {
         if (!Array.isArray(data)) return
         const ids = new Set(data.map(p => String(p.listing?.id ?? p.listing)))
         setBoostedIds(ids)
+        setListings(prev => prev.map(l => {
+          const plan = getListingPlan(l, data)
+          return { ...l, plan, boosted: plan === 'boost' || plan === 'premium' }
+        }))
       })
       .catch(() => {})
   }, [isAuthenticated])
@@ -262,31 +253,34 @@ export default function FeaturedListings() {
     track.scrollBy({ left: dir === 'left' ? -cardW : cardW, behavior: 'smooth' })
   }
 
-  // ── Show all published listings in the featured carousel ────────────────
-  // The boosted/standard split requires the Payment endpoint which is auth-only
-  // and only returns the current user's own payments — so it cannot be used to
-  // distinguish featured listings for public visitors.
-  // Instead: show ALL published listings. Mark a listing as boosted if a
-  // payment exists for it (only works when the user is logged in and is the
-  // payer — for others we simply show no badge, which is correct).
+  // ── Only Boosted and Premium Boosted listings appear in Featured Carousel ──
+  // Free listings are shown in /properties and search results, not in featured spotlight.
   const published = listings.filter(p =>
     p.status === 'published' || p.status === 'active'
   )
 
-  const filteredAll = published.filter(p =>
+  const featuredOnly = published.filter(p => isBoosted(p))
+
+  // Sort: Premium Boosted first, then standard Boosted
+  featuredOnly.sort((a, b) => {
+    if (a.plan === 'premium' && b.plan !== 'premium') return -1
+    if (a.plan !== 'premium' && b.plan === 'premium') return 1
+    return 0
+  })
+
+  const filteredFeatured = featuredOnly.filter(p =>
     activeTab === 'all' || p.listing === activeTab
   )
 
-  // Within the filtered set, listings with a known payment get a premium badge
-  const filteredBoosted  = filteredAll.filter(p => boostedIds.has(String(p.id)))
-  const filteredStandard = filteredAll.filter(p => !boostedIds.has(String(p.id)))
-
-  // ── Listing card ─────────────────────────────────────────────────────────
-  // (defined at module level above — see ListingCard)
-
   return (
-    <section id="properties" className="py-16 lg:py-20 bg-white">
-      <div className="max-w-7xl mx-auto px-4 lg:px-6">
+    <section id="properties" className="py-16 lg:py-24 relative overflow-hidden"
+      style={{ background:'linear-gradient(180deg, #ffffff 0%, #f5faff 60%, #eef6fc 100%)' }}>
+      {/* Subtle decorative orbs */}
+      <div className="absolute top-0 right-0 w-96 h-96 rounded-full pointer-events-none"
+        style={{ background:'radial-gradient(circle, rgba(41,182,246,0.06) 0%, transparent 70%)', transform:'translate(30%,-30%)' }} />
+      <div className="absolute bottom-0 left-0 w-80 h-80 rounded-full pointer-events-none"
+        style={{ background:'radial-gradient(circle, rgba(1,87,155,0.05) 0%, transparent 70%)', transform:'translate(-30%,30%)' }} />
+      <div className="max-w-7xl mx-auto px-4 lg:px-6 relative">
         {/* ── Section header ── */}
         <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-8 reveal">
           <div>
@@ -298,17 +292,23 @@ export default function FeaturedListings() {
               <span className="gradient-text-primary">listings</span>
             </h2>
             <p className="text-ethio-muted mt-2 max-w-xl text-sm">
-              Verified properties and sellers, transparent pricing — all in one place.
+              Verified properties and spotlighted listings — boosted for maximum visibility.
             </p>
           </div>
           <div className="flex items-center gap-2 self-start md:self-end">
             <button onClick={() => slide('left')}
-              className="flex items-center justify-center rounded-full border transition-all duration-200 hover:border-ethio-primary hover:text-ethio-primary"
-              style={{ width:36, height:36, borderColor:'#D6E8F7', color:'#546E7A', background:'#fff' }}
+              className="flex items-center justify-center rounded-full border transition-all duration-200 hover:-translate-y-px"
+              style={{ width:38, height:38, borderColor:'#D6E8F7', color:'#546E7A', background:'#fff',
+                boxShadow:'0 2px 8px -2px rgba(1,87,155,0.10)' }}
+              onMouseEnter={e => { e.currentTarget.style.borderColor='rgba(1,87,155,0.35)'; e.currentTarget.style.color='#01579B'; e.currentTarget.style.boxShadow='0 4px 14px -4px rgba(1,87,155,0.20)' }}
+              onMouseLeave={e => { e.currentTarget.style.borderColor='#D6E8F7'; e.currentTarget.style.color='#546E7A'; e.currentTarget.style.boxShadow='0 2px 8px -2px rgba(1,87,155,0.10)' }}
               aria-label="Scroll left"><ChevronLeft size={15} /></button>
             <button onClick={() => slide('right')}
-              className="flex items-center justify-center rounded-full border transition-all duration-200 hover:border-ethio-primary hover:text-ethio-primary"
-              style={{ width:36, height:36, borderColor:'#D6E8F7', color:'#546E7A', background:'#fff' }}
+              className="flex items-center justify-center rounded-full border transition-all duration-200 hover:-translate-y-px"
+              style={{ width:38, height:38, borderColor:'#D6E8F7', color:'#546E7A', background:'#fff',
+                boxShadow:'0 2px 8px -2px rgba(1,87,155,0.10)' }}
+              onMouseEnter={e => { e.currentTarget.style.borderColor='rgba(1,87,155,0.35)'; e.currentTarget.style.color='#01579B'; e.currentTarget.style.boxShadow='0 4px 14px -4px rgba(1,87,155,0.20)' }}
+              onMouseLeave={e => { e.currentTarget.style.borderColor='#D6E8F7'; e.currentTarget.style.color='#546E7A'; e.currentTarget.style.boxShadow='0 2px 8px -2px rgba(1,87,155,0.10)' }}
               aria-label="Scroll right"><ChevronRight size={15} /></button>
             <Link to="/properties" className="ml-2 text-sm font-semibold text-ethio-primary flex items-center gap-1.5 hover:gap-2.5 transition-all duration-200">
               View all <ArrowRight size={15} />
@@ -319,9 +319,9 @@ export default function FeaturedListings() {
         {/* ── Listing-type tabs ── */}
         <div className="flex items-center gap-2 mb-6">
           {[
-            { key: 'all',  label: 'All Properties' },
-            { key: 'rent', label: 'For Rent'        },
-            { key: 'sale', label: 'For Sale'        },
+            { key: 'all',  label: 'All Featured' },
+            { key: 'rent', label: 'For Rent'     },
+            { key: 'sale', label: 'For Sale'     },
           ].map(tab => (
             <button key={tab.key} type="button" onClick={() => setActiveTab(tab.key)}
               className="px-4 py-2 text-sm font-semibold rounded-full transition-all duration-200"
@@ -340,7 +340,7 @@ export default function FeaturedListings() {
             </button>
           ))}
           <span className="ml-auto text-sm text-ethio-muted">
-            {loading ? '…' : `${filteredAll.length} ${filteredAll.length === 1 ? 'property' : 'properties'}`}
+            {loading ? '…' : `${filteredFeatured.length} ${filteredFeatured.length === 1 ? 'featured property' : 'featured properties'}`}
           </span>
         </div>
 
@@ -348,29 +348,27 @@ export default function FeaturedListings() {
         {loading && (
           <div className="flex items-center justify-center py-16 gap-3">
             <span className="inline-block w-8 h-8 border-4 border-ethio-primary/20 border-t-ethio-primary rounded-full animate-spin" />
-            <span className="text-sm text-ethio-muted">Loading listings…</span>
+            <span className="text-sm text-ethio-muted">Loading featured listings…</span>
           </div>
         )}
 
-        {!loading && filteredAll.length === 0 && (
-          <div className="text-center py-12">
-            <p className="text-ethio-muted text-sm">No listings available yet.</p>
+        {!loading && filteredFeatured.length === 0 && (
+          <div className="text-center py-12 border border-dashed border-sky-100 rounded-3xl bg-sky-50/30">
+            <p className="text-ethio-muted text-sm">No boosted or premium listings in this category right now.</p>
             <Link to="/properties" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-ethio-primary hover:gap-2.5 transition-all">
-              Browse all properties <ArrowRight size={15} />
+              Browse all marketplace properties <ArrowRight size={15} />
             </Link>
           </div>
         )}
 
-        {/* ── Featured carousel — all published listings ── */}
-        {!loading && filteredAll.length > 0 && (
+        {/* ── Featured carousel — boosted & premium listings only ── */}
+        {!loading && filteredFeatured.length > 0 && (
           <div className="overflow-x-auto no-scrollbar -mx-4 lg:-mx-6 px-4 lg:px-6">
-            <div className="flex gap-5 pb-4" ref={trackRef}>
-              {/* Boosted listings first (with badge), then standard */}
-              {[...filteredBoosted, ...filteredStandard].map(p => (
+            <div className="flex gap-6 pb-5 scroll-track" ref={trackRef}>
+              {filteredFeatured.map(p => (
                 <ListingCard
                   key={p.id}
                   p={p}
-                  showBadge={boostedIds.has(String(p.id))}
                   savedIds={savedIds}
                   savingId={savingId}
                   onSave={handleSave}

@@ -10,9 +10,10 @@ import {
   ReceiptText, ShieldCheck, ArrowLeft, BadgeCheck,
 } from 'lucide-react'
 import Navbar from '../components/Navbar.jsx'
-import { createListing, createPayment } from '../services/propertyService.js'
+import { createListing, updateListing, createPayment } from '../services/propertyService.js'
 import { parseDRFError } from '../services/api.js'
 import { propertyLabel as listingTitle } from '../utils/propertyLabel.js'
+import { saveListingPlan } from '../utils/planHelper.js'
 import { useAuth } from '../context/AuthContext.jsx'
 
 const PLANS = [
@@ -61,8 +62,11 @@ export default function PaymentPage() {
   const location  = useLocation()
   const { user }  = useAuth()
   const selectedProps = location.state?.selectedProps || []
+  const isUpgrade     = !!location.state?.isUpgrade || !!location.state?.existingListingId
+  const existingListingId = location.state?.existingListingId || null
+  const defaultPlan   = location.state?.defaultPlan || (isUpgrade ? 'boost' : 'free')
 
-  const [plan,           setPlan]           = useState('free')
+  const [plan,           setPlan]           = useState(defaultPlan)
   const [method,         setMethod]         = useState('telebirr')
   const [loading,        setLoading]        = useState(false)
   const [error,          setError]          = useState('')
@@ -72,7 +76,13 @@ export default function PaymentPage() {
   const screenshotRef = useRef(null)
 
   const [listingData, setListingData] = useState(
-    () => Object.fromEntries(selectedProps.map(p => [p.id, { price:'', listing_type:'sale' }]))
+    () => Object.fromEntries(selectedProps.map(p => [
+      p.id,
+      {
+        price: p.price ? String(p.price) : '',
+        listing_type: p.listing_type || 'sale',
+      }
+    ]))
   )
   const setField = (propId, field, val) =>
     setListingData(prev => ({ ...prev, [propId]: { ...prev[propId], [field]: val } }))
@@ -113,24 +123,55 @@ export default function PaymentPage() {
     if (isPaid && !screenshot) { setError('Upload a screenshot of your payment to continue.'); return }
     setLoading(true); setError('')
     try {
-      const createdListings = await Promise.all(
-        selectedProps.map(p => {
-          const ld    = listingData[p.id] || {}
-          const price = Number(String(ld.price||'').replace(/\D/g,''))
-          return createListing({
-            property:     p.id,
-            title:        listingTitle(p),
-            listing_type: ld.listing_type || 'sale',
-            price:        String(price),
-            currency:     'ETB',
-            price_period: ld.listing_type === 'rent' ? 'monthly' : 'total',
-          })
+      const initialStatus = isPaid ? 'draft' : 'published'
+      let createdListings = []
+
+      if (isUpgrade && existingListingId) {
+        const p = selectedProps[0] || {}
+        const ld = listingData[p.id] || {}
+        const price = Number(String(ld.price||'').replace(/\D/g,''))
+        const updated = await updateListing(existingListingId, {
+          title:        listingTitle(p),
+          listing_type: ld.listing_type || 'sale',
+          price:        String(price),
+          currency:     'ETB',
+          price_period: ld.listing_type === 'rent' ? 'monthly' : 'total',
+          status:       initialStatus,
         })
-      )
+        createdListings = [updated]
+        saveListingPlan(existingListingId, plan)
+        if (p.id) saveListingPlan(`prop_${p.id}`, plan)
+      } else {
+        createdListings = await Promise.all(
+          selectedProps.map(p => {
+            const ld    = listingData[p.id] || {}
+            const price = Number(String(ld.price||'').replace(/\D/g,''))
+            return createListing({
+              property:     p.id,
+              title:        listingTitle(p),
+              listing_type: ld.listing_type || 'sale',
+              price:        String(price),
+              currency:     'ETB',
+              price_period: ld.listing_type === 'rent' ? 'monthly' : 'total',
+              status:       initialStatus,
+            })
+          })
+        )
+
+        // Save plan registry in frontend local storage
+        createdListings.forEach((listing, i) => {
+          saveListingPlan(listing.id, plan)
+          if (selectedProps[i]?.id) {
+            saveListingPlan(`prop_${selectedProps[i].id}`, plan)
+          }
+        })
+      }
+
       if (isPaid) {
         await Promise.all(
           createdListings.map((listing, i) => {
-            const ld    = listingData[selectedProps[i].id] || {}
+            const propId = selectedProps[i]?.id || selectedProps[0]?.id
+            const ld    = listingData[propId] || {}
             const price = Number(String(ld.price||'').replace(/\D/g,''))
             const fee   = Math.round(price * selectedPlan.rate)
             const fd    = new FormData()
@@ -144,9 +185,9 @@ export default function PaymentPage() {
           })
         )
       }
-      navigate('/profile', { state: { submittedListing: true } })
+      navigate('/profile', { state: { submittedListing: true, plan, isUpgrade } })
     } catch (err) {
-      setError(parseDRFError(err) || err?.message || 'Failed to create listing.')
+      setError(parseDRFError(err) || err?.message || (isUpgrade ? 'Failed to upgrade listing.' : 'Failed to create listing.'))
     } finally {
       setLoading(false)
     }
@@ -181,17 +222,19 @@ export default function PaymentPage() {
         <div className="flex items-start justify-between gap-4 mb-8">
           <div>
             <div className="section-chip mb-3">
-              <CreditCard size={11} /> LISTING CHECKOUT
+              {isUpgrade ? <Zap size={11} /> : <CreditCard size={11} />} {isUpgrade ? 'UPGRADE LISTING PLAN' : 'LISTING CHECKOUT'}
             </div>
             <h1 className="text-2xl font-black tracking-tight text-ethio-ink" style={{ letterSpacing:'-0.025em' }}>
-              Choose a visibility plan
+              {isUpgrade ? 'Boost & Upgrade your listing' : 'Choose a visibility plan'}
             </h1>
             <p className="text-sm text-ethio-muted mt-1">
-              Set your listing details, then pick the right level of attention.
+              {isUpgrade
+                ? 'Upgrade your visibility plan to Boost or Premium Boost to get featured and reach 10x more buyers.'
+                : 'Set your listing details, then pick the right level of attention.'}
             </p>
           </div>
           <button onClick={() => navigate('/profile')}
-            className="inline-flex items-center gap-1.5 rounded-full text-sm font-semibold transition-all shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-full text-sm font-semibold transition-all shrink-0 cursor-pointer"
             style={{ padding:'8px 16px', background:'#ffffff', border:'1.5px solid #D6E8F7', color:'#546E7A', boxShadow:'0 1px 4px rgba(1,87,155,0.07)' }}
             onMouseEnter={e=>{e.currentTarget.style.borderColor='rgba(1,87,155,0.3)';e.currentTarget.style.color='#01579B'}}
             onMouseLeave={e=>{e.currentTarget.style.borderColor='#D6E8F7';e.currentTarget.style.color='#546E7A'}}>
@@ -433,22 +476,22 @@ export default function PaymentPage() {
             boxShadow:'0 4px 18px -4px rgba(1,87,155,0.5), inset 0 1px 0 rgba(255,255,255,0.15)',
           }}>
           {loading ? (
-            <><span className="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> Publishing…</>
+            <><span className="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> {isUpgrade ? 'Upgrading…' : 'Publishing…'}</>
           ) : isPaid ? (
-            <><CreditCard size={15} /> Pay ETB {total.toLocaleString()} &amp; Submit</>
+            <><CreditCard size={15} /> {isUpgrade ? `Upgrade to ${selectedPlan.label} · ETB ${total.toLocaleString()}` : `Pay ETB ${total.toLocaleString()} & Submit`}</>
           ) : (
-            <><CheckCircle2 size={15} /> Submit listing — Free</>
+            <><CheckCircle2 size={15} /> {isUpgrade ? 'Save Listing Changes' : 'Submit listing — Free'}</>
           )}
         </button>
 
         {isPaid && !screenshot && (
           <p className="text-center text-xs text-ethio-muted mt-2">
-            Upload your payment screenshot to enable the submit button.
+            Upload your payment screenshot to enable the upgrade submit button.
           </p>
         )}
         {!isPaid && (
           <p className="text-center text-xs text-ethio-muted mt-3">
-            Your listing will be reviewed before going live.
+            {isUpgrade ? 'Your listing updates will be saved immediately.' : 'Your listing will be published immediately.'}
           </p>
         )}
 

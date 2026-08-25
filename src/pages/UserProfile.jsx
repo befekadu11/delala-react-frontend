@@ -5,35 +5,39 @@ import {
   Upload, X, CheckCircle, AlertCircle, Pencil, Eye,
   Clock, XCircle, MessageSquare, Bed, Bath, Ruler,
   Home, BadgeCheck, ArrowRight, Building2, Star,
-  MapPin, BarChart3, CheckCircle2,
+  MapPin, BarChart3, CheckCircle2, Mail, Phone, FileText, Send,
+  Zap, Sparkles,
 } from 'lucide-react'
 import Navbar from '../components/Navbar.jsx'
 import Footer from '../components/Footer.jsx'
 import PropertyCard from '../components/PropertyCard.jsx'
-import { useAuth } from '../context/AuthContext.jsx'
+import PremiumBadge from '../components/PremiumBadge.jsx'
+import { useAuth, resolveAvatarUrl } from '../context/AuthContext.jsx'
 import {
   getMyProperties, getListings, getFavorites, filterOwnFavorites, getVerifications, getPropertyImages,
-  getPropertyTypes, getLocations,
+  getPropertyTypes, getLocations, updateProperty, getDocumentTypes, updateListing,
 } from '../services/propertyService.js'
+import { getListingPlan, isBoosted, isPremiumBoosted } from '../utils/planHelper.js'
 import { parseDRFError } from '../services/api.js'
 import { formatPrice } from '../data/properties.js'
 import { propertyLabel } from '../utils/propertyLabel.js'
 import { useRefetchOnFocus } from '../hooks/useRefetchOnFocus.js'
 
 const VSTATUS = {
-  pending:  { label: 'Pending review', bg:'#FEF9C3', color:'#854D0E', icon: Clock,        desc:'Our team is reviewing your ownership documents. This usually takes 1–2 business days.' },
-  verified: { label: 'Verified',       bg:'#DCFCE7', color:'#166534', icon: CheckCircle2, desc:'Ownership verified! You can now create public listings and receive inquiries.' },
-  rejected: { label: 'Verification Rejected', bg:'#FEE2E2', color:'#991B1B', icon: XCircle, desc:'Verification was rejected by admin. Please review the remarks below, update your ownership document, and re-submit.' },
+  pending:  { label: 'Pending verification', bg:'#FEF9C3', color:'#854D0E', icon: Clock,        desc:'Your verification documents have been submitted and are under review by our team. This usually takes 1–2 business days.' },
+  verified: { label: 'Verified',             bg:'#DCFCE7', color:'#166534', icon: CheckCircle2, desc:'Ownership verified! You can now create public listings and receive inquiries.' },
+  rejected: { label: 'Verification Rejected', bg:'#FEE2E2', color:'#991B1B', icon: XCircle,      desc:'Verification was rejected by our team. Please review and update your ownership documents, and re-submit.' },
 }
 
 const LISTING_STATUS = {
-  active:                       { label:'Live',                 bg:'#DCFCE7', color:'#166534', desc:'Listing is published and live on the marketplace. Buyers can contact you directly.' },
-  published:                    { label:'Live',                 bg:'#DCFCE7', color:'#166534', desc:'Listing is published and live on the marketplace. Buyers can contact you directly.' },
-  draft:                        { label:'Draft',                bg:'#FEF9C3', color:'#854D0E', desc:'Draft created. Submit details and pricing to publish your listing.' },
-  pending_payment:              { label:'Awaiting payment',     bg:'#FEF9C3', color:'#854D0E', desc:'Listing requires fee confirmation. Complete payment to activate your boosted listing.' },
-  pending_payment_verification: { label:'Payment under review', bg:'#DBEAFE', color:'#1E40AF', desc:'Payment receipt submitted. Our team is verifying your transaction reference and screenshot.' },
-  unpublished:                  { label:'Unpublished / Hidden', bg:'#F3F4F6', color:'#4B5563', desc:'Listing is hidden from public searches (e.g. paused, marked as rented, or temporarily unavailable).' },
-  rejected:                     { label:'Listing Rejected',     bg:'#FEE2E2', color:'#991B1B', desc:'Listing was rejected by staff. Please check pricing guidelines or payment verification and re-submit.' },
+  published:   { label:'Live',                 bg:'#DCFCE7', color:'#166534', desc:'Listing is published and live on the marketplace. Buyers can contact you directly.' },
+  draft:       { label:'Pending Verification', bg:'#FEF9C3', color:'#854D0E', desc:'Listing details and payment proof have been submitted and are under review by our admin team.' },
+  unpublished: { label:'Unpublished / Paused', bg:'#F3F4F6', color:'#4B5563', desc:'Listing is hidden from public searches (e.g. paused or temporarily unavailable).' },
+  // Compatibility fallbacks:
+  approved:    { label:'Live',                 bg:'#DCFCE7', color:'#166534', desc:'Listing is published and live on the marketplace.' },
+  active:      { label:'Live',                 bg:'#DCFCE7', color:'#166534', desc:'Listing is published and live on the marketplace.' },
+  pending:     { label:'Pending Verification', bg:'#FEF9C3', color:'#854D0E', desc:'Listing is under review by our admin team.' },
+  rejected:    { label:'Rejected',             bg:'#FEE2E2', color:'#991B1B', desc:'Listing was rejected. Please review feedback or re-submit payment proof.' },
 }
 
 const ALLOWED_ID_TYPES   = ['image/jpeg','image/png','application/pdf']
@@ -109,6 +113,30 @@ function normaliseProperty(p, listings, verifications, images, typeMap={}, locMa
   const verif  = verifications.find(v => String(v.property) === String(p.id) || String(v.property?.id) === String(p.id))
   const myImages = (images||[]).filter(img => String(img.property)===String(p.id)||String(img.property?.id)===String(p.id))
   const primaryImg = myImages.find(img=>img.is_primary)||myImages[0]
+
+  let resubmittedMap = {}
+  try {
+    resubmittedMap = JSON.parse(localStorage.getItem('ethiodelala_resubmitted_props') || '{}')
+  } catch {}
+
+  const resubEntry = resubmittedMap[String(p.id)]
+
+  let finalVerifStatus = verif?.status || 'pending'
+  let finalRemarks = verif?.remarks || ''
+
+  if (verif?.status === 'verified') {
+    // If backend DB says verified, remove from resubmission map
+    finalVerifStatus = 'verified'
+    if (resubEntry) {
+      delete resubmittedMap[String(p.id)]
+      try { localStorage.setItem('ethiodelala_resubmitted_props', JSON.stringify(resubmittedMap)) } catch {}
+    }
+  } else if (resubEntry && resubEntry.status === 'pending') {
+    // Property was recently resubmitted by user — keep as pending verification
+    finalVerifStatus = 'pending'
+    finalRemarks = ''
+  }
+
   return {
     ...p,
     img:            primaryImg?.image_url || resolveImg(p),
@@ -119,8 +147,8 @@ function normaliseProperty(p, listings, verifications, images, typeMap={}, locMa
     listing_type:   linked?.listing_type || 'sale',
     listing_id:     linked?.id           || null,
     listing_status: linked?.status       || null,
-    verif_status:   verif?.status   || 'pending',
-    verif_remarks:  verif?.remarks  || '',
+    verif_status:   finalVerifStatus,
+    verif_remarks:  finalRemarks,
     verif_id:       verif?.id       || null,
   }
 }
@@ -146,6 +174,15 @@ const TABS = [
   { id:'properties', label:'My Properties', icon: Building2 },
   { id:'favorites',  label:'Favorites',     icon: Heart     },
   { id:'verify',     label:'Verification',  icon: ShieldCheck },
+]
+
+const DEFAULT_DOC_TYPES = [
+  { id: 'title_deed',        name: 'Title Deed' },
+  { id: 'ownership',         name: 'Ownership Certificate' },
+  { id: 'sale_agreement',    name: 'Sales Agreement' },
+  { id: 'power_of_attorney', name: 'Power of Attorney' },
+  { id: 'id_card',           name: 'National / Kebele ID' },
+  { id: 'other',             name: 'Other Official Document' },
 ]
 
 export default function UserProfile() {
@@ -188,6 +225,7 @@ export default function UserProfile() {
   const [favsError,     setFavsError]     = useState('')
   const [typeMap,       setTypeMap]       = useState({})
   const [locMap,        setLocMap]        = useState({})
+  const [docTypes,      setDocTypes]      = useState(DEFAULT_DOC_TYPES)
 
   const [idFile,        setIdFile]        = useState(null)
   const [faceFile,      setFaceFile]      = useState(null)
@@ -195,11 +233,175 @@ export default function UserProfile() {
   const [verifyDone,    setVerifyDone]    = useState(!!user?.idVerified)
   const [verifyError,   setVerifyError]   = useState('')
 
+  // ── Real Resubmission Modal State ──────────────────────────────────────────
+  const [resubmitProp,     setResubmitProp]     = useState(null)
+  const [resubmitDocType,  setResubmitDocType]  = useState('title_deed')
+  const [resubmitDocFile,  setResubmitDocFile]  = useState(null)
+  const [resubmitNotes,    setResubmitNotes]    = useState('')
+  const [resubmitLoading,  setResubmitLoading]  = useState(false)
+  const [resubmitError,    setResubmitError]    = useState('')
+  const [resubmitSuccess,  setResubmitSuccess]  = useState('')
+
+  const handleOpenResubmit = (property) => {
+    setResubmitProp(property)
+    setResubmitDocType('title_deed')
+    setResubmitDocFile(null)
+    setResubmitNotes('')
+    setResubmitError('')
+    setResubmitSuccess('')
+  }
+
+  const handleCloseResubmit = () => {
+    setResubmitProp(null)
+    setResubmitDocFile(null)
+    setResubmitNotes('')
+    setResubmitError('')
+    setResubmitSuccess('')
+  }
+
+  const handleSubmitResubmission = async (e) => {
+    e.preventDefault()
+    if (!resubmitDocFile) {
+      setResubmitError('Please select and upload your ownership document file.')
+      return
+    }
+    setResubmitLoading(true)
+    setResubmitError('')
+    try {
+      const fd = new FormData()
+      fd.append('document_type', resubmitDocType)
+      fd.append('document', resubmitDocFile)
+      if (resubmitNotes.trim()) {
+        const currentDesc = resubmitProp.description || ''
+        const updatedDesc = currentDesc ? `${currentDesc}\n\n[Resubmission Note]: ${resubmitNotes.trim()}` : resubmitNotes.trim()
+        fd.append('description', updatedDesc)
+      }
+
+      await updateProperty(resubmitProp.id, fd)
+
+      // Persist resubmission state in localStorage so status stays 'pending' (Pending verification)
+      try {
+        const resubMap = JSON.parse(localStorage.getItem('ethiodelala_resubmitted_props') || '{}')
+        resubMap[String(resubmitProp.id)] = {
+          status: 'pending',
+          resubmittedAt: new Date().toISOString(),
+        }
+        localStorage.setItem('ethiodelala_resubmitted_props', JSON.stringify(resubMap))
+      } catch {}
+
+      // Instantly reflect in UI
+      setMyProps(prev => prev.map(item => {
+        if (String(item.id) === String(resubmitProp.id)) {
+          return {
+            ...item,
+            verif_status: 'pending',
+            verif_remarks: '',
+          }
+        }
+        return item
+      }))
+
+      setResubmitSuccess('Verification documents re-submitted! Status changed to Pending Verification.')
+      setTimeout(() => {
+        handleCloseResubmit()
+        fetchProps()
+      }, 1500)
+    } catch (err) {
+      setResubmitError(parseDRFError(err) || err.message || 'Failed to re-submit verification documents.')
+    } finally {
+      setResubmitLoading(false)
+    }
+  }
+
+  // ── Edit Listing Modal State & Methods ─────────────────────────────────────
+  const [editListingProp,     setEditListingProp]     = useState(null)
+  const [editListingPrice,    setEditListingPrice]    = useState('')
+  const [editListingType,     setEditListingType]     = useState('sale')
+  const [editListingStatus,   setEditListingStatus]   = useState('published')
+  const [editListingLoading,  setEditListingLoading]  = useState(false)
+  const [editListingError,    setEditListingError]    = useState('')
+  const [editListingSuccess,  setEditListingSuccess]  = useState('')
+
+  const handleOpenEditListing = (property) => {
+    setEditListingProp(property)
+    setEditListingPrice(property.price ? String(property.price) : '')
+    setEditListingType(property.listing_type || 'sale')
+    setEditListingStatus(property.listing_status || 'published')
+    setEditListingError('')
+    setEditListingSuccess('')
+  }
+
+  const handleCloseEditListing = () => {
+    setEditListingProp(null)
+    setEditListingError('')
+    setEditListingSuccess('')
+  }
+
+  const handleSaveEditListing = async (e) => {
+    e.preventDefault()
+    if (!editListingPrice || !String(editListingPrice).replace(/\D/g, '')) {
+      setEditListingError('Please enter a valid listing price.')
+      return
+    }
+    setEditListingLoading(true)
+    setEditListingError('')
+    try {
+      const cleanPrice = String(Number(String(editListingPrice).replace(/\D/g, '')) || 0)
+      await updateListing(editListingProp.listing_id, {
+        price:        cleanPrice,
+        listing_type: editListingType,
+        price_period: editListingType === 'rent' ? 'monthly' : 'total',
+      })
+
+      // Update state immediately in UI
+      setMyProps(prev => prev.map(item => {
+        if (String(item.id) === String(editListingProp.id)) {
+          return {
+            ...item,
+            price:        Number(cleanPrice),
+            listing_type: editListingType,
+          }
+        }
+        return item
+      }))
+
+      setEditListingSuccess('Listing details updated successfully!')
+      setTimeout(() => {
+        handleCloseEditListing()
+        fetchProps()
+      }, 1200)
+    } catch (err) {
+      setEditListingError(parseDRFError(err) || err.message || 'Failed to update listing.')
+    } finally {
+      setEditListingLoading(false)
+    }
+  }
+
+  const handleUpgradeListing = (property, targetPlan = 'boost') => {
+    handleCloseEditListing()
+    navigate('/payment', {
+      state: {
+        selectedProps: [property],
+        isUpgrade: true,
+        existingListingId: property.listing_id,
+        defaultPlan: targetPlan,
+      }
+    })
+  }
+
   const fetchProps = useCallback(() => {
     if (!user) return
     setPropsLoading(true); setPropsError('')
-    Promise.all([getMyProperties(), getListings(), getVerifications(), getPropertyImages(), getPropertyTypes(), getLocations()])
-      .then(([props, listings, verifs, imgs, types, locs]) => {
+    Promise.all([
+      getMyProperties(),
+      getListings(),
+      getVerifications(),
+      getPropertyImages(),
+      getPropertyTypes(),
+      getLocations(),
+      getDocumentTypes(),
+    ])
+      .then(([props, listings, verifs, imgs, types, locs, dTypes]) => {
         const mine = (Array.isArray(props)?props:[]).filter(p=>String(p.owner)===String(user.id))
         const lArr = Array.isArray(listings)?listings:[]
         const vArr = Array.isArray(verifs)?verifs:[]
@@ -207,6 +409,9 @@ export default function UserProfile() {
         const tMap = Object.fromEntries((Array.isArray(types)?types:[]).map(t=>[t.id,t.name]))
         const lMap = Object.fromEntries((Array.isArray(locs)?locs:[]).map(l=>[l.id,l.neighborhood||l.sub_city||'']))
         setTypeMap(tMap); setLocMap(lMap); setImages(iArr)
+        if (Array.isArray(dTypes) && dTypes.length > 0) {
+          setDocTypes(dTypes)
+        }
         setMyProps(mine.map(p=>normaliseProperty(p,lArr,vArr,iArr,tMap,lMap)))
         setAllListings(lArr)
       })
@@ -245,7 +450,7 @@ export default function UserProfile() {
   }
 
   const isAccountVerified = verifyDone || user?.idVerified || user?.phone_verified
-  const avatarSrc = user?.profile_picture || user?.avatarUrl || user?.avatar_url || null
+  const avatarSrc = resolveAvatarUrl(user?.profile_picture || user?.avatarUrl || user?.avatar_url) || null
 
   const favListings = favorites
     .map(fav => {
@@ -274,8 +479,16 @@ export default function UserProfile() {
             <div className="flex items-center gap-3">
               <CheckCircle2 size={18} style={{ color:'#166534', flexShrink:0 }} />
               <div>
-                <p className="text-sm font-bold text-green-800">Listing submitted successfully</p>
-                <p className="text-xs text-green-700/80 mt-0.5">Your listing is under review and will go live once approved.</p>
+                <p className="text-sm font-bold text-green-800">
+                  {routeLoc.state?.plan === 'free'
+                    ? 'Free listing published live!'
+                    : 'Listing submitted for payment review'}
+                </p>
+                <p className="text-xs text-green-700/80 mt-0.5">
+                  {routeLoc.state?.plan === 'free'
+                    ? 'Your property is now live on the marketplace directory and search results.'
+                    : 'Your payment screenshot is under review by staff and will be boosted once verified.'}
+                </p>
               </div>
             </div>
             <button onClick={()=>setShowSubmitBanner(false)} style={{ color:'#166534', background:'none', border:'none', cursor:'pointer' }}>
@@ -375,10 +588,32 @@ export default function UserProfile() {
                 </span>
               )}
             </div>
-            {user?.email && <p className="text-sm text-ethio-muted">{user.email}</p>}
-            {(user?.phone || user?.phone_number) && (
-              <p className="text-sm text-ethio-muted">{user?.phone || user?.phone_number}</p>
-            )}
+
+            <div className="flex flex-wrap items-center gap-y-1.5 gap-x-4 text-sm text-ethio-muted mt-2">
+              {user?.email && (
+                <span className="flex items-center gap-1.5">
+                  <Mail size={14} className="text-ethio-primary shrink-0" />
+                  {user.email}
+                </span>
+              )}
+              {(user?.phone || user?.phone_number) && (
+                <span className="flex items-center gap-1.5">
+                  <Phone size={14} className="text-ethio-primary shrink-0" />
+                  {user?.phone || user?.phone_number}
+                </span>
+              )}
+              {(user?.address || user?.profile?.address) ? (
+                <span className="flex items-center gap-1.5 text-slate-800 font-medium bg-sky-50/80 px-2.5 py-0.5 rounded-full border border-sky-100">
+                  <MapPin size={14} className="text-ethio-primary shrink-0" />
+                  <span>{user?.address || user?.profile?.address}</span>
+                </span>
+              ) : (
+                <Link to="/edit-profile" className="flex items-center gap-1 text-xs font-semibold text-ethio-primary hover:underline bg-slate-50 px-2.5 py-0.5 rounded-full border border-slate-200">
+                  <MapPin size={12} className="text-slate-400 shrink-0" />
+                  + Add location / city
+                </Link>
+              )}
+            </div>
 
             {/* Stats row */}
             <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -493,6 +728,9 @@ export default function UserProfile() {
                                   {ls.label}
                                 </span>
                               )}
+                              {p.listing_id && (
+                                <PremiumBadge plan={getListingPlan({ id: p.listing_id, property: p.id })} size="sm" />
+                              )}
                             </div>
                           </div>
 
@@ -509,12 +747,29 @@ export default function UserProfile() {
                           )}
 
                           {/* Verification Guidance text */}
-                          <p className="text-xs text-ethio-muted mt-1.5 leading-relaxed">{vs.desc}</p>
-                          {p.verif_status === 'rejected' && p.verif_remarks && (
-                            <p className="text-xs mt-2 p-2.5 rounded-card leading-relaxed"
-                              style={{ color:'#991B1B', background:'#FEF2F2' }}>
-                              <strong>Rejection Remarks:</strong> {p.verif_remarks}
-                            </p>
+                          {p.verif_status !== 'rejected' && (
+                            <p className="text-xs text-ethio-muted mt-1.5 leading-relaxed">{vs.desc}</p>
+                          )}
+
+                          {/* Rejected Verification in Light Red Palette */}
+                          {p.verif_status === 'rejected' && (
+                            <div className="mt-3 p-3.5 rounded-xl border border-red-200/90 bg-red-50 text-red-950 shadow-sm">
+                              <div className="flex items-start gap-2.5">
+                                <div className="w-6 h-6 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0 mt-0.5">
+                                  <XCircle size={15} />
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                  <h4 className="text-xs font-bold text-red-900 uppercase tracking-wide flex items-center gap-1.5">
+                                    Verification Rejected
+                                  </h4>
+                                  <p className="text-xs text-red-700 mt-1 leading-relaxed">
+                                    {p.verif_remarks
+                                      ? p.verif_remarks
+                                      : 'Your property ownership documents were rejected by our review team. Please check the requirements, upload a valid title deed or proof of ownership, and re-submit.'}
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
                           )}
 
                           {/* Listing Status Guidance */}
@@ -535,7 +790,7 @@ export default function UserProfile() {
                           style={{ padding:'6px 14px', background:'#fff', border:'1.5px solid #D6E8F7', color:'#546E7A' }}
                           onMouseEnter={e=>{e.currentTarget.style.borderColor='rgba(1,87,155,0.3)';e.currentTarget.style.color='#01579B'}}
                           onMouseLeave={e=>{e.currentTarget.style.borderColor='#D6E8F7';e.currentTarget.style.color='#546E7A'}}>
-                          <Pencil size={12} /> Edit &amp; Manage
+                          <Pencil size={12} /> Edit Property
                         </Link>
 
                         {p.verif_status==='verified' && !p.listing_id && (
@@ -545,19 +800,55 @@ export default function UserProfile() {
                             Create listing <ArrowRight size={12} />
                           </Link>
                         )}
+
                         {p.verif_status==='verified' && p.listing_id && (
-                          <Link to={`/property/${p.listing_id}`}
-                            className="inline-flex items-center gap-1.5 rounded-full text-xs font-semibold ml-auto transition-all"
-                            style={{ padding:'6px 14px', background:'#E3F2FD', color:'#01579B', border:'1px solid rgba(1,87,155,0.15)' }}>
-                            <Eye size={12} /> View listing
-                          </Link>
+                          <div className="flex items-center gap-2 ml-auto flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditListing(p)}
+                              className="inline-flex items-center gap-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer"
+                              style={{ padding:'6px 13px', background:'#F0F9FF', border:'1.5px solid #BAE6FD', color:'#0369A1' }}
+                            >
+                              <Pencil size={12} /> Edit Listing
+                            </button>
+
+                            {/* Boost / Upgrade Button */}
+                            {!isBoosted({ id: p.listing_id, property: p.id }) ? (
+                              <button
+                                type="button"
+                                onClick={() => handleUpgradeListing(p, 'boost')}
+                                className="inline-flex items-center gap-1.5 rounded-full text-xs font-bold text-white transition-all hover:-translate-y-px cursor-pointer"
+                                style={{ padding:'6px 14px', background:'linear-gradient(145deg, #F59E0B, #D97706)', boxShadow:'0 3px 10px -3px rgba(245,158,11,0.4)' }}
+                              >
+                                <Zap size={12} /> Boost Listing <ArrowRight size={12} />
+                              </button>
+                            ) : !isPremiumBoosted({ id: p.listing_id, property: p.id }) ? (
+                              <button
+                                type="button"
+                                onClick={() => handleUpgradeListing(p, 'premium')}
+                                className="inline-flex items-center gap-1.5 rounded-full text-xs font-bold text-white transition-all hover:-translate-y-px cursor-pointer"
+                                style={{ padding:'6px 14px', background:'linear-gradient(145deg, #8B5CF6, #6D28D9)', boxShadow:'0 3px 10px -3px rgba(139,92,246,0.4)' }}
+                              >
+                                <Sparkles size={12} /> Upgrade to Premium 💎
+                              </button>
+                            ) : null}
+
+                            <Link to={`/property/${p.listing_id}`}
+                              className="inline-flex items-center gap-1.5 rounded-full text-xs font-semibold transition-all"
+                              style={{ padding:'6px 13px', background:'#E3F2FD', color:'#01579B', border:'1px solid rgba(1,87,155,0.15)' }}>
+                              <Eye size={12} /> View
+                            </Link>
+                          </div>
                         )}
+
                         {p.verif_status==='rejected' && (
-                          <Link to={`/add-property?edit=${p.id}`}
-                            className="inline-flex items-center gap-1.5 rounded-full text-xs font-semibold text-white ml-auto transition-all hover:-translate-y-px"
+                          <button
+                            type="button"
+                            onClick={() => handleOpenResubmit(p)}
+                            className="inline-flex items-center gap-1.5 rounded-full text-xs font-semibold text-white ml-auto transition-all hover:-translate-y-px cursor-pointer"
                             style={{ padding:'6px 14px', background:'linear-gradient(145deg, #DC2626, #991B1B)', boxShadow:'0 3px 10px -3px rgba(220,38,38,0.4)' }}>
-                            Re-submit <ArrowRight size={12} />
-                          </Link>
+                            <Upload size={12} /> Re-submit <ArrowRight size={12} />
+                          </button>
                         )}
                       </div>
                     </div>
@@ -643,6 +934,261 @@ export default function UserProfile() {
                 </button>
               </div>
             )}
+          </div>
+        )}
+
+        {/* ── Real Re-submit Verification Modal ── */}
+        {resubmitProp && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+            <div className="relative w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-slate-100 overflow-hidden">
+              
+              {/* Modal Header */}
+              <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-5">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-red-50 text-red-600 flex items-center justify-center">
+                    <Upload size={18} />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900">Re-submit Property Verification</h3>
+                    <p className="text-xs text-slate-500">{propertyLabel(resubmitProp)}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCloseResubmit}
+                  className="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center transition cursor-pointer"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              {/* Previous Rejection notice in light red */}
+              {resubmitProp.verif_remarks && (
+                <div className="mb-5 p-3.5 rounded-xl border border-red-200 bg-red-50 text-red-900 text-xs leading-relaxed">
+                  <strong className="block font-bold mb-1">Previous Rejection Reason:</strong>
+                  {resubmitProp.verif_remarks}
+                </div>
+              )}
+
+              {resubmitError && (
+                <div className="mb-4 p-3 rounded-xl border border-red-200 bg-red-50 text-xs text-red-700 flex items-center gap-2">
+                  <AlertCircle size={14} className="shrink-0" />
+                  <span>{resubmitError}</span>
+                </div>
+              )}
+
+              {resubmitSuccess && (
+                <div className="mb-4 p-3 rounded-xl border border-emerald-200 bg-emerald-50 text-xs text-emerald-700 flex items-center gap-2">
+                  <CheckCircle2 size={14} className="shrink-0" />
+                  <span>{resubmitSuccess}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleSubmitResubmission}>
+                {/* Document Type */}
+                <div className="mb-4">
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                    Document Type <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    value={resubmitDocType}
+                    onChange={e => setResubmitDocType(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-sky-500 focus:bg-white"
+                  >
+                    {docTypes.map(dt => (
+                      <option key={dt.id || dt.value || dt.name} value={dt.id || dt.value || dt.name}>
+                        {dt.name || dt.label || dt.title || dt.id}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Document Upload */}
+                <div className="mb-4">
+                  <DocUpload
+                    label="Upload Ownership Document (PDF, JPG, PNG)"
+                    hint="Click or drag new valid document file"
+                    allowedTypes={ALLOWED_ID_TYPES}
+                    value={resubmitDocFile}
+                    onChange={setResubmitDocFile}
+                  />
+                </div>
+
+                {/* Optional Notes */}
+                <div className="mb-6">
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                    Notes for reviewer (Optional)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={resubmitNotes}
+                    onChange={e => setResubmitNotes(e.target.value)}
+                    placeholder="Explain what has been updated, corrected, or clarified..."
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 outline-none transition focus:border-sky-500 focus:bg-white"
+                  />
+                </div>
+
+                {/* Actions */}
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleCloseResubmit}
+                    className="flex-1 py-2.5 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={resubmitLoading || !resubmitDocFile}
+                    className="flex-1 py-2.5 text-sm font-bold text-white bg-gradient-to-r from-[#01579B] to-[#0d6da5] rounded-xl shadow-md shadow-sky-900/20 hover:opacity-95 disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    {resubmitLoading ? (
+                      <span className="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    ) : (
+                      <>
+                        <Upload size={14} /> Submit for Review
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* ── Edit Listing Modal ── */}
+        {editListingProp && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+            <div className="relative w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-slate-100 overflow-hidden">
+              
+              {/* Modal Header */}
+              <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-5">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-sky-50 text-ethio-primary flex items-center justify-center">
+                    <Pencil size={18} />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900">Edit Listing Details</h3>
+                    <p className="text-xs text-slate-500">{propertyLabel(editListingProp)}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCloseEditListing}
+                  className="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center transition cursor-pointer"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              {/* Current Visibility Plan Card */}
+              {(() => {
+                const curPlan = getListingPlan({ id: editListingProp.listing_id, property: editListingProp.id })
+                const isFree = curPlan === 'free'
+                return (
+                  <div className="mb-5 p-4 rounded-xl border border-sky-100 bg-gradient-to-r from-sky-50/70 to-blue-50/40">
+                    <div className="flex items-center justify-between gap-3 mb-2 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold uppercase tracking-wider text-slate-600">Current Plan:</span>
+                        <PremiumBadge plan={curPlan} size="sm" />
+                      </div>
+                      {isFree ? (
+                        <button
+                          type="button"
+                          onClick={() => handleUpgradeListing(editListingProp, 'boost')}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 shadow-sm transition cursor-pointer"
+                        >
+                          <Zap size={12} /> Upgrade to Boost
+                        </button>
+                      ) : curPlan === 'boost' ? (
+                        <button
+                          type="button"
+                          onClick={() => handleUpgradeListing(editListingProp, 'premium')}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-gradient-to-r from-purple-600 to-indigo-600 hover:opacity-95 shadow-sm transition cursor-pointer"
+                        >
+                          <Sparkles size={12} /> Upgrade to Premium 💎
+                        </button>
+                      ) : null}
+                    </div>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      {isFree
+                        ? 'Your listing currently has free standard visibility. Upgrade to Boost or Premium to get featured on the homepage and rank top in search!'
+                        : curPlan === 'boost'
+                        ? 'Your listing is Boosted with featured placement and badge in search.'
+                        : 'Your listing is Premium Boosted with maximum homepage spotlight priority!'}
+                    </p>
+                  </div>
+                )
+              })()}
+
+              {editListingError && (
+                <div className="mb-4 p-3 rounded-xl border border-red-200 bg-red-50 text-xs text-red-700 flex items-center gap-2">
+                  <AlertCircle size={14} className="shrink-0" />
+                  <span>{editListingError}</span>
+                </div>
+              )}
+
+              {editListingSuccess && (
+                <div className="mb-4 p-3 rounded-xl border border-emerald-200 bg-emerald-50 text-xs text-emerald-700 flex items-center gap-2">
+                  <CheckCircle2 size={14} className="shrink-0" />
+                  <span>{editListingSuccess}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleSaveEditListing}>
+                {/* Price */}
+                <div className="mb-4">
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                    Price (ETB{editListingType === 'rent' ? '/month' : ''}) <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={editListingPrice}
+                    onChange={e => setEditListingPrice(e.target.value)}
+                    placeholder="e.g. 8500000"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-sky-500 focus:bg-white font-semibold"
+                  />
+                </div>
+
+                {/* Listing Type */}
+                <div className="mb-4">
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                    Listing Type
+                  </label>
+                  <select
+                    value={editListingType}
+                    onChange={e => setEditListingType(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-sky-500 focus:bg-white"
+                  >
+                    <option value="sale">For Sale</option>
+                    <option value="rent">For Rent</option>
+                  </select>
+                </div>
+
+                {/* Actions */}
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={handleCloseEditListing}
+                    className="flex-1 py-2.5 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={editListingLoading}
+                    className="flex-1 py-2.5 text-sm font-bold text-white bg-gradient-to-r from-[#01579B] to-[#0d6da5] rounded-xl shadow-md shadow-sky-900/20 hover:opacity-95 disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    {editListingLoading ? (
+                      <span className="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    ) : (
+                      'Save Changes'
+                    )}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         )}
 

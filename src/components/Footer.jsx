@@ -124,7 +124,7 @@ export default function Footer() {
 
             <p className="text-sm leading-relaxed mb-4 max-w-xs"
               style={{ color:'rgba(255,255,255,0.55)' }}>
-              Ethiopia's most-trusted digital broker. Find, rent, or buy verified properties.
+              Ethiopia's most-trusted real estate platform. Find, rent, or buy verified properties with confidence.
             </p>
 
             {/* Socials */}
@@ -229,7 +229,7 @@ export default function Footer() {
             ))}
             <div className="flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-semibold"
               style={{ background:'rgba(255,255,255,0.06)', color:'rgba(255,255,255,0.45)', border:'1px solid rgba(255,255,255,0.08)' }}>
-              EN <span style={{ opacity:0.3 }}>/</span> አማ <span style={{ opacity:0.3 }}>/</span> OR
+              EN <span style={{ opacity:0.3 }}>/</span> AM <span style={{ opacity:0.3 }}>/</span> OR
             </div>
           </div>
         </div>

@@ -5,6 +5,7 @@ import { formatPrice } from '../data/properties.js'
 import { propertyLabel } from '../utils/propertyLabel.js'
 import { addFavorite, removeFavorite } from '../services/propertyService.js'
 import { useAuth } from '../context/AuthContext.jsx'
+import PremiumBadge from './PremiumBadge.jsx'
 
 /**
  * Reusable property card.
@@ -104,8 +105,8 @@ export default function PropertyCard({
         <div className="absolute inset-0 pointer-events-none"
           style={{ background:'linear-gradient(to top, rgba(13,27,42,0.2) 0%, transparent 60%)' }} />
 
-        {/* Listing type badge */}
-        <div className="absolute top-3 left-3">
+        {/* Badges container */}
+        <div className="absolute top-3 left-3 flex items-center gap-1.5 z-10 flex-wrap">
           <span className="badge"
             style={{
               background: isRent ? '#01579B' : '#E07A3E',
@@ -116,6 +117,7 @@ export default function PropertyCard({
             }}>
             {isRent ? 'For Rent' : 'For Sale'}
           </span>
+          <PremiumBadge property={property} />
         </div>
 
         {/* Heart button */}
