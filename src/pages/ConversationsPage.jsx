@@ -11,6 +11,7 @@ import { getConversations, getMessages } from '../services/chatService.js'
 import { getListings, getPropertyTypes, getLocations } from '../services/propertyService.js'
 import { parseDRFError } from '../services/api.js'
 import { propertyLabel } from '../utils/propertyLabel.js'
+import { getUserProfiles } from '../services/userService.js'
 
 function fmtTime(iso) {
   if (!iso) return ''
@@ -33,12 +34,24 @@ export default function ConversationsPage() {
     if (!user) return
     setLoading(true); setError('')
     Promise.all([getConversations(), getMessages(), getListings(), getPropertyTypes(), getLocations()])
-      .then(([convData, messagesData, listingsData, typesData, locsData]) => {
+      .then(async ([convData, messagesData, listingsData, typesData, locsData]) => {
         const listings = Array.isArray(listingsData)  ? listingsData  : []
         const messages = Array.isArray(messagesData)  ? messagesData  : []
         const convList = Array.isArray(convData)       ? convData      : []
         const typeMap  = Object.fromEntries((Array.isArray(typesData)?typesData:[]).map(t=>[t.id,t.name]))
         const locMap   = Object.fromEntries((Array.isArray(locsData)?locsData:[]).map(l=>[l.id,l.neighborhood||l.sub_city||'']))
+
+        // Collect every bare user ID (not a nested object) across all conversations
+        // so we can batch-fetch them all in parallel before building enriched rows.
+        const bareIds = new Set()
+        convList.forEach(c => {
+          const custId  = c.customer?.id  ?? c.customer
+          const ownerId = c.owner?.id     ?? c.owner
+          if (custId  && typeof c.customer !== 'object') bareIds.add(String(custId))
+          if (ownerId && typeof c.owner    !== 'object') bareIds.add(String(ownerId))
+        })
+        // Batch-fetch all bare IDs in parallel (getUserProfiles deduplicates + caches)
+        const profileMap = await getUserProfiles([...bareIds])
 
         const enriched = convList.map(c => {
           const listing = listings.find(l =>
@@ -52,37 +65,53 @@ export default function ConversationsPage() {
 
           const isCustomer = String(c.customer?.id ?? c.customer) === String(user.id)
           const propOwner  = listing?.property?.owner || listing?.owner || {}
-          
-          // User-centric resolution
+
+          // Resolve the other user — try nested object, then fetched profile, then fallback
+          const otherUserId = isCustomer
+            ? String(c.owner?.id     ?? c.owner     ?? propOwner.id ?? '')
+            : String(c.customer?.id  ?? c.customer  ?? '')
+          const fetchedProfile = otherUserId ? profileMap.get(otherUserId) : null
+
           const otherPersonName = isCustomer
-            ? (c.owner?.full_name || c.owner_name || propOwner.full_name || 'Property Owner')
-            : (c.customer?.full_name || c.customer_name || 'Interested Buyer')
+            ? (c.owner?.full_name      || c.owner_name  || propOwner.full_name
+               || fetchedProfile?.full_name || 'Property Owner')
+            : (c.customer?.full_name   || c.customer_name
+               || fetchedProfile?.full_name || 'Interested Buyer')
 
           const otherPersonRole = isCustomer ? 'Property Owner' : 'Interested Buyer'
 
-          const otherUserId = isCustomer
-            ? (c.owner?.id ?? c.owner ?? propOwner.id)
-            : (c.customer?.id ?? c.customer)
-          const savedOtherAvatar = otherUserId ? localStorage.getItem(`ethiodelala_avatar_${otherUserId}`) : null
+          const savedOtherAvatar = otherUserId
+            ? localStorage.getItem(`ethiodelala_avatar_${otherUserId}`)
+            : null
 
           const rawOtherAvatar = isCustomer
-            ? (c.owner?.profile?.profile_picture || c.owner?.profile_picture || c.owner?.avatar_url || c.owner?.avatarUrl || propOwner.profile?.profile_picture || propOwner.profile_picture || propOwner.avatar_url || propOwner.avatarUrl || c.owner_avatar || listing?.owner_avatar || savedOtherAvatar || null)
-            : (c.customer?.profile?.profile_picture || c.customer?.profile_picture || c.customer?.avatar_url || c.customer?.avatarUrl || c.customer_avatar || savedOtherAvatar || null)
+            ? (c.owner?.profile?.profile_picture || c.owner?.profile_picture
+               || c.owner?.avatar_url || c.owner?.avatarUrl
+               || propOwner.profile?.profile_picture || propOwner.profile_picture
+               || propOwner.avatar_url || propOwner.avatarUrl
+               || c.owner_avatar || listing?.owner_avatar
+               || fetchedProfile?.profile_picture
+               || savedOtherAvatar || null)
+            : (c.customer?.profile?.profile_picture || c.customer?.profile_picture
+               || c.customer?.avatar_url || c.customer?.avatarUrl
+               || c.customer_avatar
+               || fetchedProfile?.profile_picture
+               || savedOtherAvatar || null)
 
           const otherAvatar = resolveAvatarUrl(rawOtherAvatar)
 
           return {
-            id:          c.id,
-            listingId:   listing?.id || (typeof c.property_listing === 'object' ? c.property_listing?.id : c.property_listing),
-            title:       listing ? propertyLabel(listing, typeMap, locMap) : 'Property',
-            img:         listing?.primary_image?.image_url || '',
+            id:             c.id,
+            listingId:      listing?.id || (typeof c.property_listing === 'object' ? c.property_listing?.id : c.property_listing),
+            title:          listing ? propertyLabel(listing, typeMap, locMap) : 'Property',
+            img:            listing?.primary_image?.image_url || '',
             otherPersonName,
             otherPersonRole,
             otherAvatar,
-            lastMessage: lastMsg?.content || 'Start a conversation…',
-            lastMsgTime: lastMsg?.created_at || c.created_at,
+            lastMessage:    lastMsg?.content || 'Start a conversation…',
+            lastMsgTime:    lastMsg?.created_at || c.created_at,
             unread,
-            isMe:        lastMsg ? String(lastMsg.sender) === String(user.id) : false,
+            isMe:           lastMsg ? String(lastMsg.sender) === String(user.id) : false,
           }
         }).sort((a, b) => new Date(b.lastMsgTime) - new Date(a.lastMsgTime))
 

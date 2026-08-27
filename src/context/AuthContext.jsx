@@ -242,6 +242,9 @@ export function AuthProvider({ children }) {
   // ── logout ──────────────────────────────────────────────────────────────────
   const logout = useCallback(() => {
     clearTokens()
+    localStorage.removeItem('ethiodelala_user')
+    localStorage.removeItem('ethiodelala_favorites')
+    localStorage.removeItem('ethiodelala_avatar')
     setUser(null)
   }, [])
 

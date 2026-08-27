@@ -12,6 +12,7 @@ import {
   getMessages, sendMessage, markMessageRead,
 } from '../services/chatService.js'
 import { parseDRFError } from '../services/api.js'
+import { getUserProfile } from '../services/userService.js'
 import { formatPrice } from '../data/properties.js'
 import { propertyLabel } from '../utils/propertyLabel.js'
 import { useRefetchOnFocus } from '../hooks/useRefetchOnFocus.js'
@@ -109,15 +110,37 @@ export default function ChatPage() {
         if (existing) {
           cid = existing.id
           if (isOwner) {
+            // customer may be a bare integer FK — try to resolve it
             const custId = existing.customer?.id ?? existing.customer
             const savedCustAvatar = custId ? localStorage.getItem(`ethiodelala_avatar_${custId}`) : null
-            const rawCustAvatar = existing.customer?.profile?.profile_picture || existing.customer?.profile_picture || existing.customer?.avatar_url || existing.customer_avatar || savedCustAvatar || null
+            const rawCustAvatar = existing.customer?.profile?.profile_picture
+              || existing.customer?.profile_picture
+              || existing.customer?.avatar_url
+              || existing.customer_avatar
+              || savedCustAvatar
+              || null
+
+            // If customer is a bare ID (not a nested object), fetch the profile
+            const isBareCustId = custId && typeof existing.customer !== 'object'
+            let custProfile = null
+            if (isBareCustId) {
+              custProfile = await getUserProfile(custId)
+            }
+
             setOtherPerson({
-              name:     existing.customer?.full_name || existing.customer_name || 'Interested Buyer',
+              name:     existing.customer?.full_name || existing.customer_name
+                          || custProfile?.full_name || 'Interested Buyer',
               role:     'Interested Buyer',
-              avatar:   resolveAvatarUrl(rawCustAvatar),
-              phone:    existing.customer?.phone_number || existing.customer_phone || '',
-              verified: existing.customer?.phone_verified ?? false,
+              avatar:   resolveAvatarUrl(
+                          rawCustAvatar
+                          || custProfile?.profile_picture
+                          || null
+                        ),
+              phone:    existing.customer?.phone_number || existing.customer_phone
+                          || custProfile?.phone_number || '',
+              verified: existing.customer?.phone_verified
+                          ?? custProfile?.phone_verified
+                          ?? false,
             })
           } else {
             setOtherPerson({

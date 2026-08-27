@@ -51,14 +51,27 @@ export default function Properties() {
 
   const fetchFavs = useCallback(() => {
     if (!isAuthenticated || !user) return
+
+    // Restore from cache immediately so hearts show on mount
+    try {
+      const cached = localStorage.getItem('ethiodelala_favorites')
+      if (cached) {
+        const { ids, map } = JSON.parse(cached)
+        if (ids) setFavSet(new Set(ids))
+        if (map) setFavMap(map)
+      }
+    } catch {}
+
+    // Sync with backend
     getFavorites()
       .then(data => {
         const mine = filterOwnFavorites(data, user.id)
-        const set = new Set(mine.map(f => String(f.property_listing?.id ?? f.property_listing)))
-        const map = {}
+        const ids  = mine.map(f => String(f.property_listing?.id ?? f.property_listing))
+        const map  = {}
         mine.forEach(f => { map[String(f.property_listing?.id ?? f.property_listing)] = f.id })
-        setFavSet(set)
+        setFavSet(new Set(ids))
         setFavMap(map)
+        localStorage.setItem('ethiodelala_favorites', JSON.stringify({ ids, map }))
       })
       .catch(() => {})
   }, [isAuthenticated, user])
@@ -253,6 +266,10 @@ export default function Properties() {
                       setFavSet(prev => {
                         const next = new Set(prev)
                         nowSaved ? next.add(lid) : next.delete(lid)
+                        const newMap = nowSaved && newFavId
+                          ? { ...favMap, [lid]: newFavId }
+                          : Object.fromEntries(Object.entries(favMap).filter(([k]) => k !== lid))
+                        localStorage.setItem('ethiodelala_favorites', JSON.stringify({ ids: [...next], map: newMap }))
                         return next
                       })
                       if (nowSaved && newFavId) {

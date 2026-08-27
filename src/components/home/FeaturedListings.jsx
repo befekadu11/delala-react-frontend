@@ -9,7 +9,7 @@ import { getListings, getPropertyImages, getPropertyTypes, getLocations,
 import { formatPrice } from '../../data/properties.js'
 import { propertyLabel } from '../../utils/propertyLabel.js'
 import { useAuth } from '../../context/AuthContext.jsx'
-import { getListingPlan, isBoosted, isPremiumBoosted } from '../../utils/planHelper.js'
+import { getListingPlan, isPremiumBoosted } from '../../utils/planHelper.js'
 import PremiumBadge from '../PremiumBadge.jsx'
 
 // ── Normalise a listing into display shape ────────────────────────────────────
@@ -200,14 +200,28 @@ export default function FeaturedListings() {
   // ── Load saved (favorites) for the current user ──────────────────────────
   const loadFavorites = useCallback(() => {
     if (!isAuthenticated || !user) return
+
+    // Restore from localStorage immediately so hearts show correct state on mount
+    try {
+      const cached = localStorage.getItem('ethiodelala_favorites')
+      if (cached) {
+        const { ids, map } = JSON.parse(cached)
+        if (ids) setSavedIds(new Set(ids))
+        if (map) setFavMap(map)
+      }
+    } catch {}
+
+    // Then sync with backend in background
     getFavorites()
       .then(data => {
         const mine = filterOwnFavorites(data, user.id)
-        const ids = new Set(mine.map(f => String(f.property_listing?.id ?? f.property_listing)))
-        setSavedIds(ids)
-        const map = {}
+        const ids  = mine.map(f => String(f.property_listing?.id ?? f.property_listing))
+        const map  = {}
         mine.forEach(f => { map[String(f.property_listing?.id ?? f.property_listing)] = f.id })
+        setSavedIds(new Set(ids))
         setFavMap(map)
+        // Persist so next mount is instant
+        localStorage.setItem('ethiodelala_favorites', JSON.stringify({ ids, map }))
       })
       .catch(() => {})
   }, [isAuthenticated, user])
@@ -219,24 +233,26 @@ export default function FeaturedListings() {
     e.preventDefault()
     e.stopPropagation()
 
-    if (!isAuthenticated) {
-      navigate('/login')
-      return
-    }
+    if (!isAuthenticated) { navigate('/login'); return }
 
     setSavingId(listingId)
     const lid = String(listingId)
+
     try {
       if (savedIds.has(lid)) {
-        // Already saved — remove
         await removeFavorite(favMap[lid])
-        setSavedIds(prev => { const n = new Set(prev); n.delete(lid); return n })
-        setFavMap(prev => { const n = { ...prev }; delete n[lid]; return n })
+        const newIds = new Set(savedIds); newIds.delete(lid)
+        const newMap = { ...favMap };     delete newMap[lid]
+        setSavedIds(newIds)
+        setFavMap(newMap)
+        localStorage.setItem('ethiodelala_favorites', JSON.stringify({ ids: [...newIds], map: newMap }))
       } else {
-        // Not saved — add.
-        const fav = await addFavorite({ property_listing: listingId, user: user?.id })
-        setSavedIds(prev => new Set([...prev, lid]))
-        setFavMap(prev => ({ ...prev, [lid]: fav.id }))
+        const fav    = await addFavorite({ property_listing: listingId, user: user?.id })
+        const newIds = new Set([...savedIds, lid])
+        const newMap = { ...favMap, [lid]: fav.id }
+        setSavedIds(newIds)
+        setFavMap(newMap)
+        localStorage.setItem('ethiodelala_favorites', JSON.stringify({ ids: [...newIds], map: newMap }))
       }
     } catch (err) {
       console.error('[FeaturedListings] favorite toggle failed:', err?.response?.data ?? err?.message ?? err)
@@ -259,16 +275,13 @@ export default function FeaturedListings() {
     p.status === 'published' || p.status === 'active'
   )
 
-  const featuredOnly = published.filter(p => isBoosted(p))
+  // Sort: Premium first → Boost next → Free last
+  const PLAN_RANK = { premium: 0, boost: 1, free: 2 }
+  const allSorted = [...published].sort((a, b) =>
+    (PLAN_RANK[a.plan] ?? 2) - (PLAN_RANK[b.plan] ?? 2)
+  )
 
-  // Sort: Premium Boosted first, then standard Boosted
-  featuredOnly.sort((a, b) => {
-    if (a.plan === 'premium' && b.plan !== 'premium') return -1
-    if (a.plan !== 'premium' && b.plan === 'premium') return 1
-    return 0
-  })
-
-  const filteredFeatured = featuredOnly.filter(p =>
+  const filteredFeatured = allSorted.filter(p =>
     activeTab === 'all' || p.listing === activeTab
   )
 
@@ -292,7 +305,7 @@ export default function FeaturedListings() {
               <span className="gradient-text-primary">listings</span>
             </h2>
             <p className="text-ethio-muted mt-2 max-w-xl text-sm">
-              Verified properties and spotlighted listings — boosted for maximum visibility.
+              Verified properties across Ethiopia — premium and boosted listings appear first.
             </p>
           </div>
           <div className="flex items-center gap-2 self-start md:self-end">
@@ -354,7 +367,7 @@ export default function FeaturedListings() {
 
         {!loading && filteredFeatured.length === 0 && (
           <div className="text-center py-12 border border-dashed border-sky-100 rounded-3xl bg-sky-50/30">
-            <p className="text-ethio-muted text-sm">No boosted or premium listings in this category right now.</p>
+            <p className="text-ethio-muted text-sm">No listings available in this category right now.</p>
             <Link to="/properties" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-ethio-primary hover:gap-2.5 transition-all">
               Browse all marketplace properties <ArrowRight size={15} />
             </Link>
