@@ -305,7 +305,7 @@ export default function FeaturedListings() {
               <span className="gradient-text-primary">listings</span>
             </h2>
             <p className="text-ethio-muted mt-2 max-w-xl text-sm">
-              Verified properties across Ethiopia — premium and boosted listings appear first.
+              Verified properties across addis ababa — premium and boosted listings appear first.
             </p>
           </div>
           <div className="flex items-center gap-2 self-start md:self-end">
