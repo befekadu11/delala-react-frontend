@@ -1,23 +1,14 @@
-/**
- * api.js — Axios instance for the Django REST Framework backend.
- *
- * Auth:    JWT SimpleJWT  →  Authorization: Bearer <access>
- * Tokens:  localStorage keys  'access'  and  'refresh'
- * Refresh: automatic 401 retry via /api/accounts/token/refresh/
- *          SimpleJWT rotates refresh tokens (ROTATE_REFRESH_TOKENS=True)
- */
+
 import axios from 'axios'
 
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 
-// ── Axios instance ────────────────────────────────────────────────────────────
 const api = axios.create({
   baseURL: BASE_URL,
   headers: { 'Content-Type': 'application/json' },
   timeout: 30000,   // 30 s — generous enough for Render cold-starts
 })
 
-// ── Token helpers ─────────────────────────────────────────────────────────────
 export const setTokens = ({ access, refresh }) => {
   localStorage.setItem('access', access)
   if (refresh) localStorage.setItem('refresh', refresh)
@@ -33,7 +24,6 @@ export const clearTokens = () => {
 export const getAccessToken  = () => localStorage.getItem('access')
 export const getRefreshToken = () => localStorage.getItem('refresh')
 
-// ── Request interceptor — attach Bearer token ─────────────────────────────────
 api.interceptors.request.use(
   (config) => {
     const token = getAccessToken()
@@ -43,16 +33,12 @@ api.interceptors.request.use(
   (err) => Promise.reject(err)
 )
 
-// ── Response interceptor — silent token refresh on 401 ───────────────────────
-// The backend is hosted on Render (free tier) which cold-starts after inactivity.
-// A single refresh attempt often fails with a network timeout while the server
-// wakes up (~30–60 s). We retry up to MAX_REFRESH_RETRIES times with exponential
-// backoff before giving up and logging the user out.
-let isRefreshing   = false
-let pendingQueue   = []   // { resolve, reject }[]
 
-const MAX_REFRESH_RETRIES = 3   // total attempts
-const RETRY_BASE_MS       = 1500 // 1.5 s, 3 s, 6 s
+let isRefreshing   = false
+let pendingQueue   = []   
+
+const MAX_REFRESH_RETRIES = 3   
+const RETRY_BASE_MS       = 1500 
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms))
 
@@ -66,7 +52,7 @@ async function attemptTokenRefresh(attempt = 1) {
     const { data } = await axios.post(
       `${BASE_URL}/api/accounts/token/refresh/`,
       { refresh: getRefreshToken() },
-      { timeout: 15000 }   // 15 s per attempt — Render can be slow
+      { timeout: 15000 }   
     )
     return data
   } catch (err) {
@@ -90,7 +76,6 @@ api.interceptors.response.use(
       getRefreshToken()
     ) {
       if (isRefreshing) {
-        // Queue until the in-flight refresh completes
         return new Promise((resolve, reject) =>
           pendingQueue.push({ resolve, reject })
         ).then((token) => {
@@ -104,9 +89,7 @@ api.interceptors.response.use(
 
       try {
         const data = await attemptTokenRefresh()
-        // SimpleJWT with ROTATE_REFRESH_TOKENS=True returns a new refresh token.
-        // Always update both tokens. If refresh is absent (non-rotating config),
-        // keep the existing one — never overwrite with undefined.
+
         setTokens({
           access:  data.access,
           refresh: data.refresh || getRefreshToken(),
@@ -129,7 +112,6 @@ api.interceptors.response.use(
   }
 )
 
-// ── DRF error parser — normalise any DRF error shape to a readable string ─────
 export function parseDRFError(err) {
   const status = err?.response?.status
   const data = err?.response?.data
@@ -154,7 +136,6 @@ export function parseDRFError(err) {
   if (data.message)             return String(data.message)
   if (data.non_field_errors)    return data.non_field_errors.join(' ')
 
-  // { field: ['msg', ...], field2: [...] } — collect ALL field errors, not just the first
   if (typeof data === 'object' && !Array.isArray(data)) {
     const lines = Object.entries(data).map(([key, val]) => {
       const msg = Array.isArray(val) ? val[0] : String(val)

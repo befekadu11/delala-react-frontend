@@ -8,7 +8,7 @@ import {
 import Navbar from '../components/Navbar.jsx'
 import Footer from '../components/Footer.jsx'
 import {
-  getListing, getPropertyImages, getPropertyTypes, getLocations,
+  getListing, getListings, getPropertyImages, getPropertyTypes, getLocations,
   getFavorites, filterOwnFavorites, addFavorite, removeFavorite
 } from '../services/propertyService.js'
 import { parseDRFError } from '../services/api.js'
@@ -108,23 +108,47 @@ export default function PropertyDetail() {
 
   const fetchProperty = useCallback(() => {
     setError('')
+
+    // Helper: given a listing object, fetch supporting data and set state
+    const applyListing = (data) =>
+      Promise.all([getPropertyImages(), getPropertyTypes(), getLocations()])
+        .then(([images, types, locs]) => {
+          const typeMap = Object.fromEntries((Array.isArray(types) ? types : []).map(t => [t.id, t.name]))
+          const locMap  = Object.fromEntries((Array.isArray(locs)  ? locs  : []).map(l => [l.id, l.sub_city || l.neighborhood || '']))
+          const norm = normalise(data, images, typeMap, locMap)
+          setProperty(norm)
+          const propId = data.property?.id ?? data.property
+          const propImgs = (Array.isArray(images) ? images : []).filter(img =>
+            String(img.property) === String(propId) || String(img.property?.id) === String(propId)
+          )
+          setAllImages(propImgs)
+        })
+        .catch(() => setProperty(normalise(data, [])))
+
+    // First attempt: treat `id` as a listing PK
     getListing(id)
-      .then(data =>
-        Promise.all([getPropertyImages(), getPropertyTypes(), getLocations()])
-          .then(([images, types, locs]) => {
-            const typeMap = Object.fromEntries((Array.isArray(types) ? types : []).map(t => [t.id, t.name]))
-            const locMap  = Object.fromEntries((Array.isArray(locs)  ? locs  : []).map(l => [l.id, l.sub_city || l.neighborhood || '']))
-            const norm = normalise(data, images, typeMap, locMap)
-            setProperty(norm)
-            const propId = data.property?.id ?? data.property
-            const propImgs = (Array.isArray(images) ? images : []).filter(img =>
-              String(img.property) === String(propId) || String(img.property?.id) === String(propId)
-            )
-            setAllImages(propImgs)
-          })
-          .catch(() => setProperty(normalise(data, [])))
-      )
-      .catch(err => setError(parseDRFError(err)))
+      .then(data => applyListing(data))
+      .catch(err => {
+        const status = err?.response?.status
+
+        // 404 → `id` might be a property PK, not a listing PK.
+        // Fetch all listings and find the one whose property.id matches.
+        if (status === 404 || !status) {
+          return getListings()
+            .then(all => {
+              const match = (Array.isArray(all) ? all : []).find(l =>
+                String(l.property?.id ?? l.property) === String(id) ||
+                String(l.id) === String(id)
+              )
+              if (match) return applyListing(match)
+              setError('Property not found.')
+            })
+            .catch(() => setError(parseDRFError(err)))
+        }
+
+        // Any other error (401 already retried in getListing, 500, etc.)
+        setError(parseDRFError(err))
+      })
       .finally(() => setLoading(false))
   }, [id])
 
